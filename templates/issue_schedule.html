@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Schedule fix — {{ issue.title }}</h1>
+<p class="hint">{{ issue.vehicle.name }} ({{ issue.vehicle.plate }})</p>
+<form method="post">
+  {{ form.hidden_tag() }}
+  <p>{{ form.scheduled_for.label }} {{ form.scheduled_for() }}</p>
+  <p>{{ form.assigned_to.label }} {{ form.assigned_to(size=40) }}</p>
+  <p>
+    {{ form.submit() }}
+    <a href="{{ url_for('issues') }}" class="btn-secondary">Cancel</a>
+  </p>
+</form>
+{% endblock %}

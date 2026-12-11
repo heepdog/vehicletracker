@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Vehicles</h1>
+<a class="btn" href="{{ url_for('vehicle_new') }}">+ New vehicle/trailer</a>
+<table>
+  <thead>
+    <tr><th>Name</th><th>Plate</th><th>Type</th><th>Notify</th><th>Status</th></tr>
+  </thead>
+  <tbody>
+  {% for v in vehicles %}
+    <tr>
+      <td>{{ v.name }}</td>
+      <td>{{ v.plate }}</td>
+      <td>{{ v.kind }}</td>
+      <td>{{ v.notify_users|map(attribute='email')|join(', ') }}</td>
+      <td>{{ v.status }}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

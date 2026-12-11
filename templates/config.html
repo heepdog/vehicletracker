@@ -1,0 +1,60 @@
+{# Global settings — only reachable by is_admin users. #}
+{% extends "base.html" %}
+{% block content %}
+<h1>Configurations</h1>
+<p class="hint">Global settings for alerts, recipients, and email delivery.</p>
+
+<form method="post" class="settings-form">
+  {{ form.hidden_tag() }}
+
+  <fieldset>
+    <legend>Inspection expiry alerts</legend>
+    <p>
+      {{ form.alert_days.label }}<br>
+      {{ form.alert_days(size=40) }}
+      <span class="hint">e.g. 60,30,14,7,1,0 — 0 = on the expiry day.</span>
+    </p>
+    <p>
+      {{ form.alert_hour.label }} {{ form.alert_hour(size=4) }}
+      &nbsp;&nbsp;
+      {{ form.alert_minute.label }} {{ form.alert_minute(size=4) }}
+      <span class="hint">Uses the server's local time zone.</span>
+    </p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Recipients</legend>
+    <p>
+      {{ form.global_recipients.label }}<br>
+      {{ form.global_recipients(size=60) }}
+      <span class="hint">
+        These get every alert in addition to each vehicle's own subscribers.
+      </span>
+    </p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Email (SMTP)</legend>
+    <p>{{ form.smtp_server.label }} {{ form.smtp_server(size=40) }}</p>
+    <p>{{ form.smtp_port.label }} {{ form.smtp_port(size=6) }}
+       &nbsp; {{ form.smtp_use_tls() }} {{ form.smtp_use_tls.label }}</p>
+    <p>{{ form.smtp_username.label }} {{ form.smtp_username(size=40) }}</p>
+    <p>{{ form.smtp_password.label }} {{ form.smtp_password(size=40) }}
+       <span class="hint">Leave blank to keep the current password.</span></p>
+    <p>{{ form.mail_sender.label }} {{ form.mail_sender(size=40) }}</p>
+  </fieldset>
+
+  <p>
+    {{ form.submit(class_="btn") }}
+    <a href="{{ url_for('dashboard') }}" class="btn-secondary">Cancel</a>
+  </p>
+</form>
+
+<hr>
+<h2>Send a test email</h2>
+<p class="hint">Uses the saved settings to send to the global recipients.</p>
+<form method="post" action="{{ url_for('config_test_email') }}">
+  {{ form.csrf_token }}
+  <button type="submit" class="btn-secondary">Send test email</button>
+</form>
+{% endblock %}

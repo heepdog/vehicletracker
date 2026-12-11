@@ -1,0 +1,32 @@
+{# Full issue history for one vehicle/trailer — both open and resolved. #}
+{% extends "base.html" %}
+{% block content %}
+<h1>Issues — {{ vehicle.name }} ({{ vehicle.plate }})</h1>
+<p><a href="{{ url_for('issue_new', vid=vehicle.id) }}" class="btn">+ Report issue</a></p>
+<table>
+  <thead>
+    <tr><th>State</th><th>Title</th><th>Severity</th><th>Scheduled</th>
+        <th>Reported</th><th>Resolved</th></tr>
+  </thead>
+  <tbody>
+  {% for i in issues %}
+    <tr class="state-{{ i.state }}">
+      <td><span class="pill pill-{{ i.state }}">{{ i.state }}</span></td>
+      <td>
+        <a href="{{ url_for('issue_show', iid=i.id) }}">{{ i.title }}</a>
+        <div class="hint">{{ i.description|truncate(100) }}</div>
+      </td>
+      <td>{{ i.severity }}</td>
+      <td>{{ i.scheduled_for or '—' }}</td>
+      <td>{{ i.reported_on }}</td>
+      <td>
+        {% if i.resolved %}{{ i.resolved_on }}<br><span class="hint">{{ i.resolved_by }}</span>
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No issues recorded for this {{ vehicle.kind }}.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

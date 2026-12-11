@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Sign in</h1>
+<form method="post">
+  {{ form.hidden_tag() }}        {# CSRF token #}
+  <p>{{ form.email.label }} {{ form.email() }}</p>
+  <p>{{ form.password.label }} {{ form.password() }}</p>
+  <p>{{ form.submit() }}</p>
+</form>
+{% endblock %}

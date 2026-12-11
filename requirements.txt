@@ -1,0 +1,20 @@
+# Web framework + ORM
+Flask==3.0.3
+Flask-SQLAlchemy==3.1.1
+Flask-Login==0.6.3
+Flask-WTF==1.2.1
+WTForms==3.1.2
+
+# Email
+Flask-Mail==0.9.1
+
+# Background scheduler
+APScheduler==3.10.4
+
+# Image processing (thumbnails + HEIC support)
+Pillow==13.0.0
+pillow-heif==1.9.0
+
+# Env loading + form validation helpers
+python-dotenv==1.0.1
+email-validator==2.1.1

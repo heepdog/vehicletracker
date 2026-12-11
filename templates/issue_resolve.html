@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Mark complete — {{ issue.title }}</h1>
+<p class="hint">
+  {{ issue.vehicle.name }} ({{ issue.vehicle.plate }})
+  — reported {{ issue.reported_on }} by {{ issue.reported_by }}
+</p>
+<p>{{ issue.description }}</p>
+<form method="post">
+  {{ form.hidden_tag() }}
+  <p>{{ form.resolution_note.label }}<br>{{ form.resolution_note(rows=4, cols=60) }}</p>
+  <p>{{ form.notify() }} {{ form.notify.label }}</p>
+  <p>
+    {{ form.submit() }}
+    <a href="{{ url_for('issues') }}" class="btn-secondary">Cancel</a>
+  </p>
+</form>
+{% endblock %}

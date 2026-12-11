@@ -1,0 +1,443 @@
+"""
+app.py
+======
+The main Flask application. Routes are grouped as:
+
+  AUTH         /login, /logout
+  DASHBOARD    /
+  VEHICLES     /vehicles, /vehicles/new, /vehicles/<id>/inspect
+  ISSUES       /issues, /issues/<id>, /issues/<id>/schedule, /issues/<id>/resolve
+               /vehicles/<id>/issues/new, /vehicles/<id>/issues
+  ATTACHMENTS  /attachments/<id>, /attachments/<id>/thumb
+  CONFIG       /config, /config/test-email  (admin only)
+
+Roles: everyone logged in can view/edit vehicles and issues. Only users
+with is_admin=True can reach /config.
+"""
+
+import os
+from datetime import date
+from functools import wraps
+from sqlalchemy import case
+
+from flask import (Flask, render_template, redirect, url_for, request,
+                   flash, abort, send_file)
+from flask_login import (LoginManager, login_user, logout_user,
+                         login_required, current_user)
+
+from config import Config
+from models import db, seed_settings, User, Vehicle, Inspection, Issue, IssueAttachment, Setting
+from forms import (LoginForm, VehicleForm, InspectionForm, IssueForm,
+                   IssueScheduleForm, IssueResolveForm, SettingsForm)
+from email_service import mail, send_issue_report, send_issue_resolved_email
+from scheduler import start_scheduler, reschedule
+from storage import save_issue_image, full_path, thumb_path, delete_issue_files
+
+# -----------------------------------------------------------------------------
+# App & extension wiring
+# -----------------------------------------------------------------------------
+app = Flask(__name__)
+app.config.from_object(Config)
+
+db.init_app(app)
+mail.init_app(app)
+
+login_manager = LoginManager(app)
+login_manager.login_view = "login"
+
+
+@login_manager.user_loader
+def load_user(uid):
+    return User.query.get(int(uid))
+
+
+def admin_required(f):
+    """Decorator: aborts with 403 unless the logged-in user is an admin."""
+    @wraps(f)
+    def wrapper(*args, **kwargs):
+        if not current_user.is_authenticated or not current_user.is_admin:
+            abort(403)
+        return f(*args, **kwargs)
+    return wrapper
+
+
+# =============================================================================
+# AUTH
+# =============================================================================
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    form = LoginForm()
+    if form.validate_on_submit():
+        user = User.query.filter_by(email=form.email.data.lower()).first()
+        if user and user.check_password(form.password.data):
+            login_user(user)
+            return redirect(url_for("dashboard"))
+        flash("Invalid credentials", "error")
+    return render_template("login.html", form=form)
+
+
+@app.route("/logout")
+@login_required
+def logout():
+    logout_user()
+    return redirect(url_for("login"))
+
+
+# =============================================================================
+# DASHBOARD
+# =============================================================================
+@app.route("/")
+@login_required
+def dashboard():
+    """
+    Shows: 4 status counters, all vehicles with their inspection status,
+    overdue fixes, upcoming fixes (next 7 days), and the top open issues.
+    """
+    vehicles    = Vehicle.query.order_by(Vehicle.name).all()
+    open_issues = Issue.query.filter_by(resolved=False).all()
+    today       = date.today()
+
+    overdue  = [i for i in open_issues if i.scheduled_for and i.scheduled_for < today]
+    upcoming = [i for i in open_issues
+                if i.scheduled_for
+                and today <= i.scheduled_for
+                and (i.scheduled_for - today).days <= 7]
+
+    counts = {
+        "valid":       sum(1 for v in vehicles if v.status == "valid"),
+        "expiring":    sum(1 for v in vehicles if v.status == "expiring"),
+        "expired":     sum(1 for v in vehicles if v.status == "expired"),
+        "missing":     sum(1 for v in vehicles if v.status == "missing"),
+        "open_issues": len(open_issues),
+        "overdue":     len(overdue),
+    }
+
+    return render_template(
+        "dashboard.html",
+        vehicles=vehicles,
+        open_issues=open_issues[:8],
+        overdue=overdue,
+        upcoming=upcoming,
+        counts=counts,
+        today=today,
+    )
+
+
+# =============================================================================
+# VEHICLES
+# =============================================================================
+@app.route("/vehicles")
+@login_required
+def vehicles():
+    return render_template("vehicles.html",
+                           vehicles=Vehicle.query.order_by(Vehicle.name).all())
+
+
+@app.route("/vehicles/new", methods=["GET", "POST"])
+@login_required
+def vehicle_new():
+    """Create a vehicle and choose who gets notified about it."""
+    form = VehicleForm()
+    users = User.query.order_by(User.email).all()
+    form.notify_users.choices = [(u.id, u.email) for u in users]
+    if form.validate_on_submit():
+        v = Vehicle(
+            name=form.name.data,
+            plate=form.plate.data.upper(),
+            kind=form.kind.data,
+            notes=form.notes.data,
+        )
+        v.notify_users = User.query.filter(User.id.in_(form.notify_users.data)).all()
+        db.session.add(v)
+        db.session.commit()
+        flash("Vehicle created", "success")
+        return redirect(url_for("vehicles"))
+    return render_template("vehicle_form.html", form=form)
+
+
+@app.route("/vehicles/<int:vid>/inspect", methods=["GET", "POST"])
+@login_required
+def inspection_new(vid):
+    """Record a new inspection — this resets the 1-year clock for the vehicle."""
+    v = Vehicle.query.get_or_404(vid)
+    form = InspectionForm()
+    if form.validate_on_submit():
+        db.session.add(Inspection(
+            vehicle_id=v.id,
+            performed_on=form.performed_on.data,
+            performed_by=form.performed_by.data,
+            notes=form.notes.data,
+        ))
+        db.session.commit()
+        flash(f"Inspection recorded for {v.name}", "success")
+        return redirect(url_for("dashboard"))
+    return render_template("inspection_form.html", form=form, vehicle=v)
+
+
+# =============================================================================
+# ISSUES
+# =============================================================================
+@app.route("/issues")
+@login_required
+def issues():
+    """
+    The work queue. Filterable by state/vehicle/severity/assignee.
+    Ordering surfaces overdue items first, then by scheduled date.
+    """
+    state      = request.args.get("state", "active")  # active|open|scheduled|overdue|resolved|all
+    vehicle_id = request.args.get("vehicle", type=int)
+    severity   = request.args.get("severity")
+    assignee   = request.args.get("assignee")
+
+    q = Issue.query
+    if state == "active":
+        q = q.filter(Issue.resolved == False)
+    elif state == "open":
+        q = q.filter(Issue.resolved == False, Issue.scheduled_for.is_(None))
+    elif state == "scheduled":
+        q = q.filter(Issue.resolved == False, Issue.scheduled_for.isnot(None))
+    elif state == "overdue":
+        q = q.filter(Issue.resolved == False,
+                     Issue.scheduled_for.isnot(None),
+                     Issue.scheduled_for < date.today())
+    elif state == "resolved":
+        q = q.filter(Issue.resolved == True)
+
+    if vehicle_id: q = q.filter(Issue.vehicle_id == vehicle_id)
+    if severity:   q = q.filter(Issue.severity == severity)
+    if assignee:   q = q.filter(Issue.assigned_to.ilike(f"%{assignee}%"))
+
+    order = case((Issue.scheduled_for.is_(None), 1), else_=0).asc()
+    rows = q.order_by(order, Issue.scheduled_for.asc(), Issue.reported_on.desc()).all()
+
+    return render_template(
+        "issues.html",
+        issues=rows,
+        state=state, vehicle_id=vehicle_id, severity=severity, assignee=assignee,
+        vehicles=Vehicle.query.order_by(Vehicle.name).all(),
+        today=date.today(),
+    )
+
+
+@app.route("/issues/<int:iid>")
+@login_required
+def issue_show(iid):
+    """Detail view with photo gallery and action buttons."""
+    issue = Issue.query.get_or_404(iid)
+    return render_template("issue_show.html", issue=issue)
+
+
+@app.route("/vehicles/<int:vid>/issues")
+@login_required
+def vehicle_issues(vid):
+    """Every issue ever reported for one vehicle (open and resolved)."""
+    v = Vehicle.query.get_or_404(vid)
+    return render_template("vehicle_issues.html", vehicle=v, issues=v.issues)
+
+
+@app.route("/vehicles/<int:vid>/issues/new", methods=["GET", "POST"])
+@login_required
+def issue_new(vid):
+    """Report a new issue. Saves photos first, then sends the email."""
+    v = Vehicle.query.get_or_404(vid)
+    form = IssueForm()
+    if form.validate_on_submit():
+
+        # The reporter's display value is whatever they typed (or their email as fallback).
+        # The reporter's *email* is always current_user.email — that's what we use for Reply-To.
+        display = (form.reported_by.data or "").strip() or current_user.email
+        issue = Issue(
+            vehicle_id=v.id,
+            title=form.title.data,
+            description=form.description.data,
+            severity=form.severity.data,
+            reported_by=display,
+            reported_by_email=current_user.email,
+            scheduled_for=form.scheduled_for.data,
+            assigned_to=form.assigned_to.data,
+        )
+      
+        db.session.add(issue)
+        db.session.flush()   # need issue.id before writing files
+
+        saved = []
+        for f in (form.photos.data or []):
+            if not f:
+                continue
+            try:
+                meta = save_issue_image(f, issue.id)
+                if meta:
+                    meta.update(uploaded_by=current_user.email)
+                    att = IssueAttachment(issue_id=issue.id, **meta)
+                    db.session.add(att)
+                    saved.append(att)
+            except Exception as e:
+                app.logger.warning(f"Photo skipped ({f.filename}): {e}")
+                flash(f"Could not attach {f.filename}: {e}", "warning")
+
+        db.session.flush()   # assign IDs to attachments (needed for CID headers)
+
+        try:
+            send_issue_report(issue, attachments=saved)
+        except Exception as e:
+            app.logger.error(f"Email failed: {e}")
+            flash("Issue saved but email failed to send", "warning")
+
+        db.session.commit()
+        flash("Issue reported and email sent", "success")
+        return redirect(url_for("issue_show", iid=issue.id))
+
+    return render_template("issue_form.html", form=form, vehicle=v)
+
+
+@app.route("/issues/<int:iid>/schedule", methods=["GET", "POST"])
+@login_required
+def issue_schedule(iid):
+    """Set / change the planned fix date and assignee."""
+    issue = Issue.query.get_or_404(iid)
+    form = IssueScheduleForm(obj=issue)
+    if form.validate_on_submit():
+        issue.scheduled_for = form.scheduled_for.data
+        issue.assigned_to   = form.assigned_to.data
+        db.session.commit()
+        flash("Schedule updated", "success")
+        return redirect(url_for("issues"))
+    return render_template("issue_schedule.html", form=form, issue=issue)
+
+
+@app.route("/issues/<int:iid>/resolve", methods=["GET", "POST"])
+@login_required
+def issue_resolve(iid):
+    """Mark complete + optional resolution note + optional RESOLVED email."""
+    issue = Issue.query.get_or_404(iid)
+    form = IssueResolveForm()
+    if form.validate_on_submit():
+        issue.resolved        = True
+        issue.resolved_on     = date.today()
+        issue.resolved_by     = current_user.email
+        issue.resolution_note = form.resolution_note.data
+        if form.notify.data:
+            try:
+                send_issue_resolved_email(issue)
+            except Exception as e:
+                app.logger.error(f"Resolved email failed: {e}")
+                flash("Issue closed but email failed", "warning")
+        db.session.commit()
+        flash("Issue marked complete", "success")
+        return redirect(url_for("issues"))
+    return render_template("issue_resolve.html", form=form, issue=issue)
+
+
+# =============================================================================
+# ATTACHMENTS
+# =============================================================================
+@app.route("/attachments/<int:aid>")
+@login_required
+def attachment_full(aid):
+    """Stream the full-size image. Served by DB id (no path traversal risk)."""
+    att = IssueAttachment.query.get_or_404(aid)
+    return send_file(full_path(att), mimetype=att.content_type or "image/jpeg",
+                     max_age=3600)
+
+
+@app.route("/attachments/<int:aid>/thumb")
+@login_required
+def attachment_thumb(aid):
+    """Stream the thumbnail. Falls back to the full image if missing."""
+    att = IssueAttachment.query.get_or_404(aid)
+    p = thumb_path(att)
+    if not os.path.exists(p):
+        p = full_path(att)
+    return send_file(p, mimetype="image/jpeg", max_age=3600)
+
+
+# =============================================================================
+# CONFIG (admin only)
+# =============================================================================
+@app.route("/config", methods=["GET", "POST"])
+@login_required
+@admin_required
+def config():
+    form = SettingsForm()
+
+    # Populate form with current values on GET.
+    if request.method == "GET":
+        form.alert_days.data        = Setting.get("alert_days", "30,14,7,0")
+        form.alert_hour.data        = Setting.get_int("alert_hour", 7)
+        form.alert_minute.data      = Setting.get_int("alert_minute", 0)
+        form.smtp_server.data       = Setting.get("smtp_server", "")
+        form.smtp_port.data         = Setting.get_int("smtp_port", 587)
+        form.smtp_use_tls.data      = Setting.get_bool("smtp_use_tls", True)
+        form.smtp_username.data     = Setting.get("smtp_username", "")
+        form.mail_sender.data       = Setting.get("mail_sender", "")
+        form.global_recipients.data = Setting.get("global_recipients", "")
+
+    if form.validate_on_submit():
+        # Validate alert days are integers.
+        try:
+            [int(x) for x in form.alert_days.data.split(",") if x.strip()]
+        except ValueError:
+            flash("Alert days must be comma-separated integers", "error")
+            return render_template("config.html", form=form)
+
+        Setting.set("alert_days",        form.alert_days.data)
+        Setting.set("alert_hour",        form.alert_hour.data)
+        Setting.set("alert_minute",      form.alert_minute.data)
+        Setting.set("smtp_server",       form.smtp_server.data)
+        Setting.set("smtp_port",         form.smtp_port.data)
+        Setting.set("smtp_use_tls",      "1" if form.smtp_use_tls.data else "0")
+        Setting.set("smtp_username",     form.smtp_username.data or "")
+        # Only overwrite the password if a new one was typed.
+        if form.smtp_password.data:
+            Setting.set("smtp_password", form.smtp_password.data)
+        Setting.set("mail_sender",       form.mail_sender.data)
+        Setting.set("global_recipients", form.global_recipients.data or "")
+        db.session.commit()
+
+        h, m = reschedule(app)
+        flash(f"Settings saved. Daily check now runs at {h:02d}:{m:02d}.", "success")
+        return redirect(url_for("config"))
+
+    return render_template("config.html", form=form)
+
+
+@app.route("/config/test-email", methods=["POST"])
+@login_required
+@admin_required
+def config_test_email():
+    """Fire a small test email to confirm SMTP settings work."""
+    from email_service import send_email
+    recipients = Setting.get_list("global_recipients", []) or [current_user.email]
+    try:
+        send_email(
+            subject="[Inspection Tracker] Test email",
+            recipients=recipients,
+            body="If you received this, SMTP settings on the /config page are working.",
+        )
+        flash(f"Test email sent to {', '.join(recipients)}", "success")
+    except Exception as e:
+        app.logger.exception("Test email failed")
+        flash(f"Test email failed: {e}", "error")
+    return redirect(url_for("config"))
+
+
+# =============================================================================
+# Boot
+# =============================================================================
+def bootstrap():
+    """Create tables, seed default settings, create first admin if none exists."""
+    with app.app_context():
+        db.create_all()
+        seed_settings()
+        if not User.query.first():
+            admin = User(email="admin@example.com", name="Admin", is_admin=True)
+            admin.set_password("changeme")
+            db.session.add(admin)
+            db.session.commit()
+            print("Created default admin: admin@example.com / changeme")
+
+
+if __name__ == "__main__":
+    bootstrap()
+    start_scheduler(app)
+    app.run(debug=True)

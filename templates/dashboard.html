@@ -1,0 +1,89 @@
+{# dashboard.html — overview of inspection status and open work #}
+{% extends "base.html" %}
+{% block content %}
+<h1>Dashboard</h1>
+
+{# ---- Big counters ---- #}
+<div class="cards">
+  <div class="card valid">Valid: {{ counts.valid }}</div>
+  <div class="card expiring">Expiring ≤30d: {{ counts.expiring }}</div>
+  <div class="card expired">Expired: {{ counts.expired }}</div>
+  <div class="card missing">No inspection: {{ counts.missing }}</div>
+  <div class="card expired">Open issues: {{ counts.open_issues }}</div>
+  <div class="card expired">Overdue fixes: {{ counts.overdue }}</div>
+</div>
+
+{# ---- Overdue fixes panel ---- #}
+{% if overdue %}
+<h2>⚠ Overdue fixes</h2>
+<ul class="issues">
+  {% for i in overdue %}
+  <li class="sev-{{ i.severity }}">
+    <strong>{{ i.vehicle.plate }}</strong> — {{ i.title }}
+    (scheduled {{ i.scheduled_for }}, {{ -i.days_until_scheduled }} days late)
+    <a href="{{ url_for('issue_resolve', iid=i.id) }}">Complete</a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{# ---- Upcoming fixes panel ---- #}
+{% if upcoming %}
+<h2>📅 Scheduled in next 7 days</h2>
+<ul class="issues">
+  {% for i in upcoming %}
+  <li class="sev-{{ i.severity }}">
+    <strong>{{ i.vehicle.plate }}</strong> — {{ i.title }} on {{ i.scheduled_for }}
+    {% if i.assigned_to %}({{ i.assigned_to }}){% endif %}
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+
+{# ---- Full vehicles table, colour-coded by status ---- #}
+<h2>Vehicles &amp; Trailers</h2>
+<table>
+  <thead>
+    <tr>
+      <th>Name</th><th>Plate</th><th>Type</th>
+      <th>Last inspection</th><th>Expires</th><th>Days left</th>
+      <th>Status</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for v in vehicles %}
+    <tr class="status-{{ v.status }}">
+      <td>{{ v.name }}</td>
+      <td>{{ v.plate }}</td>
+      <td>{{ v.kind }}</td>
+      <td>{{ v.latest_inspection.performed_on if v.latest_inspection else '—' }}</td>
+      <td>{{ v.expiry_date or '—' }}</td>
+      <td>{{ v.days_until_expiry if v.days_until_expiry is not none else '—' }}</td>
+      <td><strong>{{ v.status }}</strong></td>
+      <td>
+        <a href="{{ url_for('inspection_new', vid=v.id) }}">+ Inspection</a> |
+        <a href="{{ url_for('issue_new', vid=v.id) }}">+ Issue</a> |
+        <a href="{{ url_for('vehicle_issues', vid=v.id) }}">History</a>
+      </td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+{# ---- Recent open issues ---- #}
+<h2>Open issues</h2>
+{% if open_issues %}
+<ul class="issues">
+{% for i in open_issues %}
+  <li class="sev-{{ i.severity }}">
+    <a href="{{ url_for('issue_show', iid=i.id) }}">
+      <strong>{{ i.vehicle.plate }}</strong> — {{ i.title }}
+    </a>
+    ({{ i.severity }}) on {{ i.reported_on }}
+  </li>
+{% endfor %}
+</ul>
+{% else %}
+<p>None 🎉</p>
+{% endif %}
+{% endblock %}

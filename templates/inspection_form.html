@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Record Inspection — {{ vehicle.name }} ({{ vehicle.plate }})</h1>
+<p class="hint">Recording this resets the 1-year inspection clock.</p>
+<form method="post">
+  {{ form.hidden_tag() }}
+  <p>{{ form.performed_on.label }} {{ form.performed_on() }}</p>
+  <p>{{ form.performed_by.label }} {{ form.performed_by() }}</p>
+  <p>{{ form.notes.label }} {{ form.notes(rows=3) }}</p>
+  <p>{{ form.submit() }}</p>
+</form>
+{% endblock %}

@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# Virtualenv
+venv/
+.venv/
+env/
+
+# Env / secrets
+.env
+*.env.local
+
+# SQLite database
+*.db
+*.sqlite3
+
+# Uploaded images (user data — back up separately, don't commit)
+uploads/
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/

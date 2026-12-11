@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>New Vehicle / Trailer</h1>
+<form method="post">
+  {{ form.hidden_tag() }}
+  <p>{{ form.name.label }} {{ form.name() }}</p>
+  <p>{{ form.plate.label }} {{ form.plate() }}</p>
+  <p>{{ form.kind.label }} {{ form.kind() }}</p>
+  <p>{{ form.notes.label }} {{ form.notes(rows=3) }}</p>
+  <p>{{ form.notify_users.label }}<br>{{ form.notify_users(size=6) }}</p>
+  <p>{{ form.submit() }}</p>
+</form>
+{% endblock %}

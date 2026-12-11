@@ -1,0 +1,89 @@
+{# The work-queue view. Filters on top, list below. #}
+{% extends "base.html" %}
+{% block content %}
+<h1>Issues</h1>
+
+<form method="get" class="filter-bar">
+  <label>State
+    <select name="state" onchange="this.form.submit()">
+      {% for s in ['active','open','scheduled','overdue','resolved','all'] %}
+        <option value="{{ s }}" {% if state == s %}selected{% endif %}>{{ s|capitalize }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Vehicle
+    <select name="vehicle" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for v in vehicles %}
+        <option value="{{ v.id }}" {% if vehicle_id == v.id %}selected{% endif %}>
+          {{ v.name }} ({{ v.plate }})
+        </option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Severity
+    <select name="severity" onchange="this.form.submit()">
+      <option value="">All</option>
+      {% for s in ['high','medium','low'] %}
+        <option value="{{ s }}" {% if severity == s %}selected{% endif %}>{{ s|capitalize }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <label>Assignee contains
+    <input name="assignee" value="{{ assignee or '' }}" placeholder="name or email">
+  </label>
+  <button type="submit">Filter</button>
+  <a href="{{ url_for('issues') }}">Reset</a>
+</form>
+
+<table class="issues-table">
+  <thead>
+    <tr>
+      <th>State</th><th>Vehicle</th><th>Issue</th><th>Severity</th>
+      <th>Scheduled</th><th>Assigned to</th><th>Reported</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for i in issues %}
+    <tr class="state-{{ i.state }} sev-{{ i.severity }}">
+      <td><span class="pill pill-{{ i.state }}">{{ i.state }}</span></td>
+      <td>
+        <a href="{{ url_for('vehicle_issues', vid=i.vehicle.id) }}">
+          {{ i.vehicle.name }} ({{ i.vehicle.plate }})
+        </a>
+      </td>
+      <td>
+        <a href="{{ url_for('issue_show', iid=i.id) }}"><strong>{{ i.title }}</strong></a>
+        {% if i.attachments %}
+          <span class="photo-badge">📷 {{ i.attachments|length }}</span>
+        {% endif %}
+        <div class="hint">{{ i.description|truncate(120) }}</div>
+      </td>
+      <td>{{ i.severity }}</td>
+      <td>
+        {% if i.scheduled_for %}
+          {{ i.scheduled_for }}
+          {% if i.state == 'overdue' %}
+            <br><span class="hint">{{ -i.days_until_scheduled }} days overdue</span>
+          {% elif i.days_until_scheduled is not none %}
+            <br><span class="hint">in {{ i.days_until_scheduled }} days</span>
+          {% endif %}
+        {% else %}—{% endif %}
+      </td>
+      <td>{{ i.assigned_to or '—' }}</td>
+      <td>{{ i.reported_on }}<br><span class="hint">{{ i.reported_by }}</span></td>
+      <td class="actions">
+        {% if not i.resolved %}
+          <a class="btn-sm" href="{{ url_for('issue_schedule', iid=i.id) }}">Schedule</a>
+          <a class="btn-sm btn-ok" href="{{ url_for('issue_resolve', iid=i.id) }}">Complete</a>
+        {% else %}
+          <span class="hint">✔ {{ i.resolved_on }} by {{ i.resolved_by }}</span>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="8">No issues match these filters.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

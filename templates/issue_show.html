@@ -1,0 +1,43 @@
+{# Detail view of one issue — status, schedule, gallery, action buttons. #}
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ issue.title }}</h1>
+
+<p class="hint">
+  {{ issue.vehicle.name }} ({{ issue.vehicle.plate }}) ·
+  reported {{ issue.reported_on }} by {{ issue.reported_by }}
+  {% if issue.reported_by_email and issue.reported_by_email != issue.reported_by %}
+    &lt;{{ issue.reported_by_email }}&gt;
+  {% endif %} ·
+  state: <span class="pill pill-{{ issue.state }}">{{ issue.state }}</span>
+</p>
+
+<p>{{ issue.description }}</p>
+
+<p>
+  Scheduled: {{ issue.scheduled_for or '—' }} ·
+  Assigned: {{ issue.assigned_to or '—' }}
+</p>
+
+{% if issue.resolved %}
+  <p>✔ Resolved {{ issue.resolved_on }} by {{ issue.resolved_by }}<br>
+     {{ issue.resolution_note or '' }}</p>
+{% else %}
+  <p>
+    <a class="btn-sm" href="{{ url_for('issue_schedule', iid=issue.id) }}">Schedule</a>
+    <a class="btn-sm btn-ok" href="{{ url_for('issue_resolve', iid=issue.id) }}">Complete</a>
+  </p>
+{% endif %}
+
+{% if issue.attachments %}
+  <h2>Photos ({{ issue.attachments|length }})</h2>
+  <div class="gallery">
+    {% for a in issue.attachments %}
+      <a href="{{ url_for('attachment_full', aid=a.id) }}" target="_blank">
+        <img src="{{ url_for('attachment_thumb', aid=a.id) }}"
+             alt="{{ a.original_name }}" class="gallery-thumb">
+      </a>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endblock %}

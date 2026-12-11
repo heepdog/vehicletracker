@@ -1,0 +1,28 @@
+inspection_tracker/
+├── app.py
+├── config.py
+├── models.py
+├── forms.py
+├── email_service.py
+├── scheduler.py
+├── storage.py
+├── requirements.txt
+├── .gitignore
+├── .env.example
+├── README.md
+├── templates/
+│   ├── base.html
+│   ├── login.html
+│   ├── dashboard.html
+│   ├── vehicles.html
+│   ├── vehicle_form.html
+│   ├── vehicle_issues.html
+│   ├── inspection_form.html
+│   ├── issues.html
+│   ├── issue_form.html
+│   ├── issue_show.html
+│   ├── issue_schedule.html
+│   ├── issue_resolve.html
+│   └── config.html
+└── static/
+    └── style.css

@@ -1,0 +1,60 @@
+{# Report a new issue. Key mobile feature: 'capture="environment"' opens
+   the phone's rear camera directly instead of a file picker. #}
+{% extends "base.html" %}
+{% block content %}
+<h1>Report Issue — {{ vehicle.name }} ({{ vehicle.plate }})</h1>
+<p class="hint">Submitting emails everyone subscribed to this vehicle.</p>
+
+<form method="post" enctype="multipart/form-data">
+  {{ form.hidden_tag() }}
+  <p>{{ form.title.label }} {{ form.title(size=50) }}</p>
+  <p>{{ form.severity.label }} {{ form.severity() }}</p>
+  <p>{{ form.description.label }} {{ form.description(rows=5, cols=60) }}</p>
+  <p>{{ form.reported_by.label }} {{ form.reported_by(size=40) }}</p>
+
+  <fieldset>
+    <legend>Schedule (optional)</legend>
+    <p>{{ form.scheduled_for.label }} {{ form.scheduled_for() }}</p>
+    <p>{{ form.assigned_to.label }} {{ form.assigned_to(size=40) }}</p>
+  </fieldset>
+
+  <fieldset>
+    <legend>Photos</legend>
+    <p class="hint">Tap "Take photo" to open the camera, or choose from gallery.</p>
+
+    {# Two inputs with the same name; only the one used contributes files. #}
+    <label class="camera-btn" for="photo-input">📷 Take photo</label>
+    <input id="photo-input" type="file" name="photos" accept="image/*"
+           capture="environment" multiple hidden>
+
+    <label class="camera-btn secondary" for="gallery-input">🖼 Choose from gallery</label>
+    <input id="gallery-input" type="file" name="photos" accept="image/*" multiple hidden>
+
+    <div id="preview" class="preview-grid"></div>
+  </fieldset>
+
+  <p>
+    {{ form.submit(class_="btn") }}
+    <a href="{{ url_for('issues') }}" class="btn-secondary">Cancel</a>
+  </p>
+</form>
+
+<script>
+  // Show a live thumbnail preview of picked/taken photos.
+  const preview = document.getElementById('preview');
+  document.querySelectorAll('input[type=file][name=photos]').forEach(inp => {
+    inp.addEventListener('change', () => {
+      preview.innerHTML = '';
+      for (const f of inp.files) {
+        if (!f.type.startsWith('image/')) continue;
+        const url = URL.createObjectURL(f);
+        const img = document.createElement('img');
+        img.src = url;
+        img.className = 'preview-thumb';
+        img.onload = () => URL.revokeObjectURL(url);
+        preview.appendChild(img);
+      }
+    });
+  });
+</script>
+{% endblock %}
