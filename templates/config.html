@@ -54,7 +54,7 @@
 <h2>Send a test email</h2>
 <p class="hint">Uses the saved settings to send to the global recipients.</p>
 <form method="post" action="{{ url_for('config_test_email') }}">
-  {{ form.csrf_token }}
-  <button type="submit" class="btn-secondary">Send test email</button>
+<input type="hidden" name="csrf_token" value="{{ csrf_token_input() }}">
+ <button type="submit" class="btn-secondary">Send test email</button>
 </form>
 {% endblock %}

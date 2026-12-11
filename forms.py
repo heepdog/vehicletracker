@@ -12,6 +12,8 @@ from wtforms import (StringField, TextAreaField, SelectField,
                      SelectMultipleField, DateField, PasswordField,
                      SubmitField, IntegerField, BooleanField)
 from wtforms.validators import DataRequired, Email, Optional, NumberRange
+from wtforms.validators import EqualTo, Length
+
 
 
 class LoginForm(FlaskForm):
@@ -85,3 +87,26 @@ class SettingsForm(FlaskForm):
                                     validators=[Optional()])
 
     submit = SubmitField("Save settings")
+
+class UserForm(FlaskForm):
+    """Create a new user. Password is required on create."""
+    email     = StringField("Email", validators=[DataRequired(), Email()])
+    name      = StringField("Display name", validators=[Optional()])
+    password  = PasswordField("Password",
+                              validators=[DataRequired(), Length(min=8, max=128)])
+    confirm   = PasswordField("Confirm password",
+                              validators=[DataRequired(), EqualTo("password", message="Passwords must match")])
+    is_admin  = BooleanField("Admin (can manage users and settings)")
+    is_active = BooleanField("Active (can log in)", default=True)
+    submit    = SubmitField("Create user")
+
+
+class UserEditForm(FlaskForm):
+    """Edit an existing user. Password is optional — only change if typed."""
+    email     = StringField("Email", validators=[DataRequired(), Email()])
+    name      = StringField("Display name", validators=[Optional()])
+    new_password = PasswordField("New password (leave blank to keep current)",
+                                 validators=[Optional(), Length(min=8, max=128)])
+    is_admin  = BooleanField("Admin (can manage users and settings)")
+    is_active = BooleanField("Active (can log in)")
+    submit    = SubmitField("Save changes")

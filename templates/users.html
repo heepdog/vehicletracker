@@ -1,0 +1,60 @@
+{# users.html — admin-only list of every account on the system. #}
+{% extends "base.html" %}
+{% block content %}
+<h1>Users</h1>
+
+<p>
+  <a class="btn" href="{{ url_for('user_new') }}">+ New user</a>
+</p>
+
+<table class="users-table">
+  <thead>
+    <tr>
+      <th>Email</th><th>Name</th><th>Role</th>
+      <th>Status</th><th>Created</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+  {% for u in users %}
+    <tr class="{% if not u.is_active %}row-inactive{% endif %}">
+      <td>{{ u.email }}</td>
+      <td>{{ u.name or '—' }}</td>
+      <td>
+        {% if u.is_admin %}
+          <span class="pill pill-open">Admin</span>
+        {% else %}
+          <span class="pill">User</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if u.is_active %}
+          <span class="pill pill-resolved">Active</span>
+        {% else %}
+          <span class="pill pill-overdue">Inactive</span>
+        {% endif %}
+      </td>
+      <td>{{ u.created_at.strftime('%Y-%m-%d') if u.created_at else '—' }}</td>
+      <td class="actions">
+        <a class="btn-sm" href="{{ url_for('user_edit', uid=u.id) }}">Edit</a>
+        {% if u.id != current_user.id %}
+          <form method="post"
+                action="{{ url_for('user_toggle_active', uid=u.id) }}"
+                style="display:inline">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token_input() }}">
+            {% if u.is_active %}
+              <button type="submit" class="btn-sm btn-warn">Deactivate</button>
+            {% else %}
+              <button type="submit" class="btn-sm btn-ok">Reactivate</button>
+            {% endif %}
+          </form>
+        {% else %}
+          <span class="hint">(you)</span>
+        {% endif %}
+      </td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6">No users yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

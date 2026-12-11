@@ -5,6 +5,6 @@
   {{ form.hidden_tag() }}        {# CSRF token #}
   <p>{{ form.email.label }} {{ form.email() }}</p>
   <p>{{ form.password.label }} {{ form.password() }}</p>
-  <p>{{ form.submit() }}</p>
+  <p>{{ form.submit(class_="btn") }}</p>
 </form>
 {% endblock %}

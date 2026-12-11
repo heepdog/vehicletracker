@@ -11,7 +11,7 @@
   <p>{{ form.resolution_note.label }}<br>{{ form.resolution_note(rows=4, cols=60) }}</p>
   <p>{{ form.notify() }} {{ form.notify.label }}</p>
   <p>
-    {{ form.submit() }}
+    {{ form.submit(class_="btn") }}  <!-- Add class_="btn" here -->
     <a href="{{ url_for('issues') }}" class="btn-secondary">Cancel</a>
   </p>
 </form>

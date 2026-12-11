@@ -4,8 +4,9 @@
 <a class="btn" href="{{ url_for('vehicle_new') }}">+ New vehicle/trailer</a>
 <table>
   <thead>
-    <tr><th>Name</th><th>Plate</th><th>Type</th><th>Notify</th><th>Status</th></tr>
+    <tr><th>Name</th><th>Plate</th><th>Type</th><th>Notify</th><th>Status</th><th>Action</th></tr>
   </thead>
+
   <tbody>
   {% for v in vehicles %}
     <tr>
@@ -14,8 +15,12 @@
       <td>{{ v.kind }}</td>
       <td>{{ v.notify_users|map(attribute='email')|join(', ') }}</td>
       <td>{{ v.status }}</td>
+      <td>
+        <a class="btn-sm" href="{{ url_for('vehicle_edit', vid=v.id) }}">Edit</a>
+      </td>
     </tr>
   {% endfor %}
   </tbody>
+
 </table>
 {% endblock %}

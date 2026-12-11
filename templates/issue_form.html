@@ -1,9 +1,14 @@
-{# Report a new issue. Key mobile feature: 'capture="environment"' opens
-   the phone's rear camera directly instead of a file picker. #}
+{# issue_form.html — used for both creating a new issue AND editing an existing one. #}
 {% extends "base.html" %}
 {% block content %}
-<h1>Report Issue — {{ vehicle.name }} ({{ vehicle.plate }})</h1>
-<p class="hint">Submitting emails everyone subscribed to this vehicle.</p>
+<h1>{% if issue %}Edit Issue{% else %}Report Issue{% endif %} — {{ vehicle.name }} ({{ vehicle.plate }})</h1>
+<p class="hint">
+  {% if issue %}
+    Submitting will save changes. Adding photos will email an update to subscribers.
+  {% else %}
+    Submitting emails everyone subscribed to this vehicle.
+  {% endif %}
+</p>
 
 <form method="post" enctype="multipart/form-data">
   {{ form.hidden_tag() }}
@@ -22,7 +27,6 @@
     <legend>Photos</legend>
     <p class="hint">Tap "Take photo" to open the camera, or choose from gallery.</p>
 
-    {# Two inputs with the same name; only the one used contributes files. #}
     <label class="camera-btn" for="photo-input">📷 Take photo</label>
     <input id="photo-input" type="file" name="photos" accept="image/*"
            capture="environment" multiple hidden>
@@ -31,11 +35,21 @@
     <input id="gallery-input" type="file" name="photos" accept="image/*" multiple hidden>
 
     <div id="preview" class="preview-grid"></div>
+    
+    {# Show existing photos if we are editing #}
+    {% if issue and issue.attachments %}
+      <p class="hint" style="margin-top: 1rem;">Currently attached ({{ issue.attachments|length }}):</p>
+      <div class="gallery">
+        {% for a in issue.attachments %}
+          <img src="{{ url_for('attachment_thumb', aid=a.id) }}" class="gallery-thumb">
+        {% endfor %}
+      </div>
+    {% endif %}
   </fieldset>
 
   <p>
-    {{ form.submit(class_="btn") }}
-    <a href="{{ url_for('issues') }}" class="btn-secondary">Cancel</a>
+    {{ form.submit(class_="btn", value="Save changes" if issue else "Report issue") }}
+    <a href="{{ url_for('issue_show', iid=issue.id) if issue else url_for('issues') }}" class="btn-secondary">Cancel</a>
   </p>
 </form>
 

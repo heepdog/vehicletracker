@@ -3,18 +3,23 @@
    Desktop shows tables normally; under 640px rows stack as cards.
    ============================================================ */
 
+/* ---- Base Typography and Layout ---- */
 body { font-family: system-ui, sans-serif; margin: 0; background:#f6f7f9; color:#111827; }
-
-/* ---- Top navigation ---- */
-nav { display:flex; gap:1rem; padding:.8rem 1.2rem; background:#1f2937; color:#fff;
-      align-items:center; flex-wrap:wrap; }
-nav a { color:#e5e7eb; text-decoration:none; }
-nav a:hover { color:#fff; }
-nav .spacer { flex:1; }
-
 main { padding: 1.5rem 2rem; max-width: 1200px; margin: auto; }
 
-/* ---- Tables ---- */
+/* ---- Top Navigation (Desktop Default) ---- */
+nav { 
+  display: flex; gap: 1rem; padding: .8rem 1.2rem; background:#1f2937; color:#fff;
+  align-items: center; justify-content: space-between;
+}
+.nav-brand { font-weight: bold; font-size: 1.1rem; display: none; }
+.nav-links { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; flex: 1; }
+.nav-links a { color:#e5e7eb; text-decoration:none; }
+.nav-links a:hover { color:#fff; }
+.nav-user { margin-left: auto; display: flex; gap: 1rem; align-items: center; }
+.menu-toggle { display: none; background: none; border: none; color: white; font-size: 1.5rem; cursor: pointer; }
+
+/* ---- Tables (Desktop Default) ---- */
 table { width:100%; border-collapse:collapse; background:#fff; }
 th, td { padding:.55rem .7rem; border-bottom:1px solid #e5e7eb; text-align:left; font-size:.93rem; }
 th { background:#f3f4f6; }
@@ -30,7 +35,7 @@ tr.state-overdue   { background:#fff1f2; }
 tr.state-scheduled { background:#fffbeb; }
 tr.state-resolved td { color:#6b7280; }
 
-/* ---- Status counter cards ---- */
+/* ---- Status counter cards (Desktop Default) ---- */
 .cards { display:flex; gap:1rem; margin:1rem 0 2rem; flex-wrap:wrap; }
 .card { flex:1 1 140px; padding:1rem; border-radius:.6rem; font-weight:600; }
 .card.valid    { background:#d1fae5; }
@@ -44,18 +49,7 @@ tr.state-resolved td { color:#6b7280; }
 .flash.warning { background:#fef3c7; }
 .flash.error   { background:#fecaca; }
 
-/* ---- Buttons ---- */
-.btn { display:inline-block; padding:.45rem .8rem; background:#2563eb; color:#fff;
-       text-decoration:none; border-radius:.4rem; margin-bottom:1rem; border:none; cursor:pointer; }
-.btn-secondary { display:inline-block; padding:.4rem .8rem; border:1px solid #2563eb;
-                 color:#2563eb; text-decoration:none; border-radius:.4rem; background:#fff;
-                 cursor:pointer; }
-.btn-sm { padding:.25rem .5rem; font-size:.8rem; border-radius:.35rem;
-          background:#2563eb; color:#fff; text-decoration:none; margin-right:.25rem;
-          display:inline-block; }
-.btn-ok { background:#059669; }
-
-/* ---- List styling ---- */
+/* ---- List styling (Dashboard issues) ---- */
 .issues { background:#fff; padding:1rem; border-radius:.5rem; }
 .issues li { margin:.35rem 0; padding-left:.6rem; }
 .sev-high   { border-left: 6px solid #dc2626; }
@@ -71,21 +65,61 @@ tr.state-resolved td { color:#6b7280; }
 .pill-overdue   { background:#fecaca; color:#991b1b; }
 .pill-resolved  { background:#d1fae5; color:#065f46; }
 
-/* ---- Filter bar ---- */
+/* ---- Filter Bar (Desktop Default) ---- */
 .filter-bar { display:flex; flex-wrap:wrap; gap:.75rem; align-items:end;
               background:#fff; padding:.75rem 1rem; border-radius:.5rem;
               margin-bottom:1rem; }
 .filter-bar label { display:flex; flex-direction:column; font-size:.85rem; }
 .filter-bar select, .filter-bar input { padding:.3rem .4rem; }
 
-/* ---- Camera buttons (mobile capture) ---- */
+/* Hide the mobile toggle button by default (it only shows on mobile) */
+.filter-toggle-btn { display: none; }
+
+/* Desktop styles for the filter form wrapper */
+.filter-form-wrapper { display: block; }
+
+/* ---- Buttons ---- */
+.btn, .btn-secondary { 
+  display: inline-block; 
+  padding: .5rem 1rem; 
+  border-radius: .4rem; 
+  font-size: 1rem;
+  line-height: 1.2;
+  box-sizing: border-box;
+  vertical-align: middle;
+  cursor: pointer; 
+  text-decoration: none;
+  font-family: inherit;
+  margin: 0;
+}
+
+.btn { background: #2563eb; color: #fff; border: 1px solid #2563eb; }
+.btn:hover { background: #1d4ed8; border-color: #1d4ed8; }
+
+.btn-secondary { background: #fff; color: #2563eb; border: 1px solid #2563eb; }
+.btn-secondary:hover { background: #eff6ff; }
+
+.btn-sm { padding:.25rem .5rem; font-size:.8rem; border-radius:.35rem;
+          background:#2563eb; color:#fff; text-decoration:none; margin-right:.25rem;
+          display:inline-block; }
+.btn-ok { background: #059669; border-color: #059669; }
+.btn-warn { background: #dc2626; border-color: #dc2626; }
+
+/* Flexbox helper to align buttons wrapped in <p> tags */
+p:has(.btn), p:has(.btn-secondary) {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 1rem 0;
+}
+
+/* ---- Camera & Photo Previews ---- */
 .camera-btn {
   display:inline-block; padding:.7rem 1rem; background:#2563eb; color:#fff;
   border-radius:.6rem; font-weight:600; cursor:pointer; margin:.3rem .4rem .3rem 0;
 }
 .camera-btn.secondary { background:#e5e7eb; color:#111827; }
 
-/* ---- Photo previews and gallery ---- */
 .preview-grid, .gallery { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:.6rem; }
 .preview-thumb, .gallery-thumb {
   width:110px; height:110px; object-fit:cover; border-radius:.5rem;
@@ -94,20 +128,94 @@ tr.state-resolved td { color:#6b7280; }
 .photo-badge { background:#eef2ff; color:#3730a3; border-radius:999px;
                padding:0 .5rem; font-size:.75rem; margin-left:.4rem; }
 
-/* ---- Settings form ---- */
+/* ---- Forms & Settings ---- */
 fieldset { border:1px solid #e5e7eb; border-radius:.5rem; padding:1rem 1.2rem;
            margin-bottom:1rem; background:#fff; }
 legend { font-weight:600; padding:0 .4rem; }
 .settings-form p { margin:.4rem 0 .9rem; }
 .actions { white-space:nowrap; }
 
-/* ---- Mobile: turn tables into stacked cards ---- */
+/* Users Table */
+.users-table td, .users-table th { vertical-align: middle; }
+.row-inactive td { color:#9ca3af; background:#f9fafb; }
+
+
+
+/* ============================================================
+   MOBILE-SPECIFIC STYLES (Everything below only runs on phones)
+   ============================================================ */
 @media (max-width: 640px) {
+  
+  /* 1. Mobile Navbar Setup */
+  nav { flex-wrap: wrap; padding: .8rem 1rem; }
+  .nav-brand { display: block; }
+  .menu-toggle { display: block; }
+  
+  .nav-links { 
+    display: none; 
+    flex-direction: column; 
+    width: 100%; 
+    align-items: flex-start; 
+    margin-top: 1rem;
+    gap: 1rem;
+  }
+  
+  .nav-links.show { display: flex; }
+  .nav-user { margin-left: 0; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+
+  /* 2. Hide the big info cards to save space */
+  .cards { display: none !important; }
+
+  /* 3. Collapsible Filters on Mobile */
+  .filter-toggle-btn {
+    display: block;
+    width: 100%;
+    padding: .8rem 1rem;
+    background: #fff;
+    border: 1px solid #e5e7eb;
+    border-radius: .5rem;
+    text-align: left;
+    font-weight: 600;
+    color: #2563eb;
+    margin-bottom: 1rem;
+    cursor: pointer;
+  }
+
+  /* Hide the filter form by default on mobile */
+  .filter-form-wrapper { display: none; }
+
+  /* Show the filter form when the toggle is clicked */
+  .filter-form-wrapper:not(.mobile-hidden) {
+    display: block;
+    background: #fff;
+    padding: 1rem;
+    border-radius: .5rem;
+    border: 1px solid #e5e7eb;
+    margin-bottom: 1rem;
+  }
+  
+  .filter-bar { flex-direction: column; align-items: stretch; }
+
+  /* 4. Mobile Table Layout (Convert tables to stacked cards) */
   main { padding: 1rem; }
-  table, thead, tbody, th, td, tr { display:block; }
-  thead { display:none; }
-  tr { background:#fff; border-radius:.5rem; padding:.6rem; margin-bottom:.6rem;
-       box-shadow:0 1px 3px rgba(0,0,0,.06); }
-  td { border:none; padding:.25rem 0; }
-  .filter-bar { flex-direction:column; align-items:stretch; }
+  
+  table, thead, tbody, th, td, tr { display: block; }
+  thead { display: none; } /* Hide table headers */
+  
+  /* Turn table rows into distinct cards */
+  tr { 
+    background: #fff; 
+    border-radius: .5rem; 
+    padding: .6rem; 
+    margin-bottom: .6rem;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06); 
+    border: 1px solid #e5e7eb;
+  }
+  
+  /* Clean up cell padding inside the cards */
+  td { 
+    border: none; 
+    padding: .25rem 0; 
+    font-size: 0.95rem;
+  }
 }

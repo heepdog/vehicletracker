@@ -40,12 +40,16 @@ vehicle_notify_users = db.Table(
 
 
 class User(UserMixin, db.Model):
-    """Login account. is_admin gates the /config page."""
+    """Login account. is_admin gates /config and /users."""
     id            = db.Column(db.Integer, primary_key=True)
     email         = db.Column(db.String(120), unique=True, nullable=False)
     name          = db.Column(db.String(80))
     password_hash = db.Column(db.String(255))
     is_admin      = db.Column(db.Boolean, default=False)
+    # Flask-Login uses this: if False, login_user() refuses and current
+    # sessions treat the user as anonymous. That's how we "deactivate".
+    is_active     = db.Column(db.Boolean, default=True, nullable=False)
+    created_at    = db.Column(db.DateTime, default=datetime.utcnow)
 
     def set_password(self, pw):
         self.password_hash = generate_password_hash(pw)
@@ -53,6 +57,8 @@ class User(UserMixin, db.Model):
     def check_password(self, pw):
         return check_password_hash(self.password_hash, pw)
 
+    def __repr__(self):
+        return f"<User {self.email} admin={self.is_admin} active={self.is_active}>"
 
 class Vehicle(db.Model):
     """A truck or trailer. kind is 'vehicle' or 'trailer' (informational)."""

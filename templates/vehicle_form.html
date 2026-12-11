@@ -1,13 +1,23 @@
 {% extends "base.html" %}
 {% block content %}
-<h1>New Vehicle / Trailer</h1>
+<h1>{% if vehicle %}Edit Vehicle{% else %}New Vehicle / Trailer{% endif %}</h1>
+
 <form method="post">
   {{ form.hidden_tag() }}
-  <p>{{ form.name.label }} {{ form.name() }}</p>
-  <p>{{ form.plate.label }} {{ form.plate() }}</p>
+  <p>{{ form.name.label }} {{ form.name(size=40) }}</p>
+  <p>{{ form.plate.label }} {{ form.plate(size=20) }}</p>
   <p>{{ form.kind.label }} {{ form.kind() }}</p>
-  <p>{{ form.notes.label }} {{ form.notes(rows=3) }}</p>
-  <p>{{ form.notify_users.label }}<br>{{ form.notify_users(size=6) }}</p>
-  <p>{{ form.submit() }}</p>
+  <p>{{ form.notes.label }}<br>{{ form.notes(rows=3, cols=40) }}</p>
+  
+  <p>
+    {{ form.notify_users.label }}<br>
+    {{ form.notify_users(size=6) }}
+    <br><span class="hint">Hold Ctrl/Cmd to select multiple users.</span>
+  </p>
+
+  <p>
+    {{ form.submit(class_="btn") }}
+    <a href="{{ url_for('vehicles') }}" class="btn-secondary">Cancel</a>
+  </p>
 </form>
 {% endblock %}

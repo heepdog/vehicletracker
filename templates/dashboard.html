@@ -71,6 +71,7 @@
 </table>
 
 {# ---- Recent open issues ---- #}
+{# ---- Recent open issues ---- #}
 <h2>Open issues</h2>
 {% if open_issues %}
 <ul class="issues">
@@ -80,6 +81,23 @@
       <strong>{{ i.vehicle.plate }}</strong> — {{ i.title }}
     </a>
     ({{ i.severity }}) on {{ i.reported_on }}
+    
+    {# --- NEW: Display assignment and schedule --- #}
+    {% if i.assigned_to or i.scheduled_for %}
+      <div class="hint" style="margin-top: 0.25rem; margin-left: 0;">
+        {% if i.assigned_to %}<strong>Assigned:</strong> {{ i.assigned_to }}{% endif %}
+        {% if i.assigned_to and i.scheduled_for %} &nbsp;|&nbsp; {% endif %}
+        {% if i.scheduled_for %}
+          <strong>Scheduled:</strong> {{ i.scheduled_for }} 
+          {% if i.state == 'overdue' %}
+            <span class="pill pill-overdue" style="font-size: 0.65rem; margin-left: 0.25rem;">Overdue</span>
+          {% elif i.days_until_scheduled is not none %}
+            (in {{ i.days_until_scheduled }} days)
+          {% endif %}
+        {% endif %}
+      </div>
+    {% endif %}
+    
   </li>
 {% endfor %}
 </ul>

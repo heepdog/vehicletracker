@@ -10,17 +10,29 @@
 </head>
 <body>
 <nav>
-  <a href="{{ url_for('dashboard') }}">Dashboard</a>
-  <a href="{{ url_for('vehicles') }}">Vehicles</a>
-  <a href="{{ url_for('issues') }}">Issues</a>
-  {% if current_user.is_authenticated and current_user.is_admin %}
-    <a href="{{ url_for('config') }}">Config</a>
-  {% endif %}
-  <span class="spacer"></span>
-  {% if current_user.is_authenticated %}
-    <span>{{ current_user.email }}</span>
-    <a href="{{ url_for('logout') }}">Logout</a>
-  {% endif %}
+  <div class="nav-brand">Inspection Tracker</div>
+  
+  <!-- The burger icon (only shows on mobile) -->
+  <button class="menu-toggle" onclick="document.getElementById('nav-links').classList.toggle('show')">
+    ☰
+  </button>
+
+  <div class="nav-links" id="nav-links">
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('vehicles') }}">Vehicles</a>
+    <a href="{{ url_for('issues') }}">Issues</a>
+    {% if current_user.is_authenticated and current_user.is_admin %}
+      <a href="{{ url_for('config') }}">Config</a>
+      <a href="{{ url_for('users') }}">Users</a>
+    {% endif %}
+    
+    <div class="nav-user">
+      {% if current_user.is_authenticated %}
+        <span>{{ current_user.email }}</span>
+        <a href="{{ url_for('logout') }}">Logout</a>
+      {% endif %}
+    </div>
+  </div>
 </nav>
 <main>
   {# Flash messages from flask.flash(...) #}

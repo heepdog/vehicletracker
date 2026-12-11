@@ -7,7 +7,7 @@
   <p>{{ form.scheduled_for.label }} {{ form.scheduled_for() }}</p>
   <p>{{ form.assigned_to.label }} {{ form.assigned_to(size=40) }}</p>
   <p>
-    {{ form.submit() }}
+    {{ form.submit(class_="btn") }}  <!-- Add class_="btn" here -->
     <a href="{{ url_for('issues') }}" class="btn-secondary">Cancel</a>
   </p>
 </form>

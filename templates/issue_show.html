@@ -24,8 +24,10 @@
      {{ issue.resolution_note or '' }}</p>
 {% else %}
   <p>
-    <a class="btn-sm" href="{{ url_for('issue_schedule', iid=issue.id) }}">Schedule</a>
-    <a class="btn-sm btn-ok" href="{{ url_for('issue_resolve', iid=issue.id) }}">Complete</a>
+    <a class="btn" href="{{ url_for('issue_schedule', iid=issue.id) }}">Schedule</a>
+        <!-- NEW: Edit Button -->
+    <a class="btn-secondary" href="{{ url_for('issue_edit', iid=issue.id) }}">Edit</a>
+    <a class="btn btn-ok" href="{{ url_for('issue_resolve', iid=issue.id) }}">Complete</a>
   </p>
 {% endif %}
 

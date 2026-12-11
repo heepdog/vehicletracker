@@ -28,16 +28,21 @@ from flask_login import (LoginManager, login_user, logout_user,
 from config import Config
 from models import db, seed_settings, User, Vehicle, Inspection, Issue, IssueAttachment, Setting
 from forms import (LoginForm, VehicleForm, InspectionForm, IssueForm,
-                   IssueScheduleForm, IssueResolveForm, SettingsForm)
+                   IssueScheduleForm, IssueResolveForm, SettingsForm, UserForm, UserEditForm)
 from email_service import mail, send_issue_report, send_issue_resolved_email
 from scheduler import start_scheduler, reschedule
 from storage import save_issue_image, full_path, thumb_path, delete_issue_files
+from flask_wtf.csrf import generate_csrf
 
 # -----------------------------------------------------------------------------
 # App & extension wiring
 # -----------------------------------------------------------------------------
 app = Flask(__name__)
 app.config.from_object(Config)
+
+@app.context_processor
+def inject_csrf_token():
+    return {"csrf_token_input": generate_csrf}
 
 db.init_app(app)
 mail.init_app(app)
@@ -173,6 +178,35 @@ def inspection_new(vid):
         return redirect(url_for("dashboard"))
     return render_template("inspection_form.html", form=form, vehicle=v)
 
+@app.route("/vehicles/<int:vid>/edit", methods=["GET", "POST"])
+@login_required
+def vehicle_edit(vid):
+    """Edit a vehicle's details and update its notify recipients."""
+    v = Vehicle.query.get_or_404(vid)
+    form = VehicleForm(obj=v)
+    
+    users = User.query.order_by(User.email).all()
+    form.notify_users.choices = [(u.id, u.email) for u in users]
+
+    # Pre-select the users currently linked to this vehicle
+    if request.method == "GET":
+        form.notify_users.data = [u.id for u in v.notify_users]
+
+    if form.validate_on_submit():
+        v.name  = form.name.data
+        v.plate = form.plate.data.upper()
+        v.kind  = form.kind.data
+        v.notes = form.notes.data
+        
+        # Update the many-to-many relationship
+        v.notify_users = User.query.filter(User.id.in_(form.notify_users.data)).all()
+        
+        db.session.commit()
+        flash(f"Vehicle {v.name} updated", "success")
+        return redirect(url_for("vehicles"))
+
+    return render_template("vehicle_form.html", form=form, vehicle=v)
+
 
 # =============================================================================
 # ISSUES
@@ -289,6 +323,59 @@ def issue_new(vid):
 
     return render_template("issue_form.html", form=form, vehicle=v)
 
+@app.route("/issues/<int:iid>/edit", methods=["GET", "POST"])
+@login_required
+def issue_edit(iid):
+    """Edit an existing issue, change priority, or append new photos."""
+    issue = Issue.query.get_or_404(iid)
+    
+    # Populate the form with the current issue data on GET
+    form = IssueForm(obj=issue)
+    
+    if form.validate_on_submit():
+        # Update text fields
+        issue.title = form.title.data
+        issue.description = form.description.data
+        issue.severity = form.severity.data
+        
+        # Only update schedule/assignee if they were filled in
+        issue.scheduled_for = form.scheduled_for.data
+        issue.assigned_to = form.assigned_to.data
+
+        # Handle new photo uploads (append to existing ones)
+        saved = []
+        for f in (form.photos.data or []):
+            if not f:
+                continue
+            try:
+                meta = save_issue_image(f, issue.id)
+                if meta:
+                    meta.update(uploaded_by=current_user.email)
+                    att = IssueAttachment(issue_id=issue.id, **meta)
+                    db.session.add(att)
+                    saved.append(att)
+            except Exception as e:
+                app.logger.warning(f"Photo skipped ({f.filename}): {e}")
+                flash(f"Could not attach {f.filename}: {e}", "warning")
+
+        db.session.flush() # Give new attachments IDs
+
+        # If photos were added, send an email update
+        if saved:
+            try:
+                send_issue_report(issue, attachments=saved)
+                flash("Issue updated and new photos emailed to subscribers", "success")
+            except Exception as e:
+                app.logger.error(f"Email failed: {e}")
+                flash("Issue updated, but email failed to send", "warning")
+        else:
+            flash("Issue updated successfully", "success")
+
+        db.session.commit()
+        return redirect(url_for("issue_show", iid=issue.id))
+
+    return render_template("issue_form.html", form=form, vehicle=issue.vehicle, issue=issue)
+
 
 @app.route("/issues/<int:iid>/schedule", methods=["GET", "POST"])
 @login_required
@@ -349,6 +436,95 @@ def attachment_thumb(aid):
     if not os.path.exists(p):
         p = full_path(att)
     return send_file(p, mimetype="image/jpeg", max_age=3600)
+
+# =============================================================================
+# USERS (admin only)
+# =============================================================================
+@app.route("/users")
+@login_required
+@admin_required
+def users():
+    """List every user with quick stats."""
+    all_users = User.query.order_by(User.email).all()
+    return render_template("users.html", users=all_users)
+
+
+@app.route("/users/new", methods=["GET", "POST"])
+@login_required
+@admin_required
+def user_new():
+    form = UserForm()
+    if form.validate_on_submit():
+        email = form.email.data.lower().strip()
+        if User.query.filter_by(email=email).first():
+            flash("A user with that email already exists", "error")
+            return render_template("user_form.html", form=form, mode="new")
+
+        u = User(
+            email=email,
+            name=(form.name.data or "").strip() or None,
+            is_admin=form.is_admin.data,
+            is_active=form.is_active.data,
+        )
+        u.set_password(form.password.data)
+        db.session.add(u)
+        db.session.commit()
+        flash(f"User {u.email} created", "success")
+        return redirect(url_for("users"))
+
+    return render_template("user_form.html", form=form, mode="new")
+
+
+@app.route("/users/<int:uid>/edit", methods=["GET", "POST"])
+@login_required
+@admin_required
+def user_edit(uid):
+    u = User.query.get_or_404(uid)
+    form = UserEditForm(obj=u)
+
+    if form.validate_on_submit():
+        email = form.email.data.lower().strip()
+        # Email uniqueness — allow keeping the same email.
+        clash = User.query.filter(User.email == email, User.id != u.id).first()
+        if clash:
+            flash("Another user already has that email", "error")
+            return render_template("user_form.html", form=form, mode="edit", user=u)
+
+        # Self-protection: don't let the acting admin demote or deactivate themselves.
+        if u.id == current_user.id:
+            if not form.is_admin.data:
+                flash("You can't remove your own admin role", "error")
+                return render_template("user_form.html", form=form, mode="edit", user=u)
+            if not form.is_active.data:
+                flash("You can't deactivate your own account", "error")
+                return render_template("user_form.html", form=form, mode="edit", user=u)
+
+        u.email     = email
+        u.name      = (form.name.data or "").strip() or None
+        u.is_admin  = form.is_admin.data
+        u.is_active = form.is_active.data
+        if form.new_password.data:
+            u.set_password(form.new_password.data)
+        db.session.commit()
+        flash(f"User {u.email} updated", "success")
+        return redirect(url_for("users"))
+
+    return render_template("user_form.html", form=form, mode="edit", user=u)
+
+
+@app.route("/users/<int:uid>/toggle-active", methods=["POST"])
+@login_required
+@admin_required
+def user_toggle_active(uid):
+    """Quick enable/disable from the list view."""
+    u = User.query.get_or_404(uid)
+    if u.id == current_user.id:
+        flash("You can't deactivate your own account", "error")
+        return redirect(url_for("users"))
+    u.is_active = not u.is_active
+    db.session.commit()
+    flash(f"{u.email} is now {'active' if u.is_active else 'inactive'}", "success")
+    return redirect(url_for("users"))
 
 
 # =============================================================================
