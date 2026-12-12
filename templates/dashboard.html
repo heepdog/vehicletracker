@@ -42,7 +42,7 @@
 
 {# ---- Full vehicles table, colour-coded by status ---- #}
 <h2>Vehicles &amp; Trailers</h2>
-<table>
+<table class="dashboard-vehicles">
   <thead>
     <tr>
       <th>Name</th><th>Plate</th><th>Type</th>
@@ -53,17 +53,26 @@
   <tbody>
   {% for v in vehicles %}
     <tr class="status-{{ v.status }}">
-      <td>{{ v.name }}</td>
-      <td>{{ v.plate }}</td>
-      <td>{{ v.kind }}</td>
-      <td>{{ v.latest_inspection.performed_on if v.latest_inspection else '—' }}</td>
-      <td>{{ v.expiry_date or '—' }}</td>
-      <td>{{ v.days_until_expiry if v.days_until_expiry is not none else '—' }}</td>
-      <td><strong>{{ v.status }}</strong></td>
-      <td>
-        <a href="{{ url_for('inspection_new', vid=v.id) }}">+ Inspection</a> |
-        <a href="{{ url_for('issue_new', vid=v.id) }}">+ Issue</a> |
-        <a href="{{ url_for('vehicle_issues', vid=v.id) }}">History</a>
+      <td data-label="Name">{{ v.name }}</td>
+      <td data-label="Plate">{{ v.plate }}</td>
+      <td data-label="Type">{{ v.kind }}</td>
+      <td data-label="Last inspection">{{ v.latest_inspection.performed_on if v.latest_inspection else '—' }}</td>
+      <td data-label="Expires">{{ v.expiry_date or '—' }}</td>
+      <td data-label="Days left">{{ v.days_until_expiry if v.days_until_expiry is not none else '—' }}</td>
+      <td data-label="Status"><strong>{{ v.status }}</strong></td>
+      <td data-label="Actions">
+        <div class="row-actions">
+          <a class="btn-sm" href="{{ url_for('inspection_new', vid=v.id) }}">+ Inspection</a>
+          <a class="btn-sm" href="{{ url_for('issue_new', vid=v.id) }}">+ Issue</a>
+          <a class="btn-sm" href="{{ url_for('vehicle_issues', vid=v.id) }}">History</a>
+        </div>
+        <select class="mobile-action-select" aria-label="Actions for {{ v.name }} ({{ v.plate }})"
+                onchange="if (this.value) window.location.assign(this.value)">
+          <option value="">Choose action…</option>
+          <option value="{{ url_for('inspection_new', vid=v.id) }}">+ Inspection</option>
+          <option value="{{ url_for('issue_new', vid=v.id) }}">+ Issue</option>
+          <option value="{{ url_for('vehicle_issues', vid=v.id) }}">History</option>
+        </select>
       </td>
     </tr>
   {% endfor %}

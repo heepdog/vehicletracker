@@ -8,7 +8,7 @@ Using Flask-WTF means we get CSRF protection for free on every POST.
 from datetime import date
 from flask_wtf import FlaskForm
 from flask_wtf.file import MultipleFileField, FileAllowed
-from wtforms import (StringField, TextAreaField, SelectField,
+from wtforms import (StringField, TextAreaField, SelectField, FileField,
                      SelectMultipleField, DateField, PasswordField,
                      SubmitField, IntegerField, BooleanField)
 from wtforms.validators import DataRequired, InputRequired, Email, Optional, NumberRange
@@ -27,6 +27,9 @@ class VehicleForm(FlaskForm):
     plate        = StringField("Plate", validators=[DataRequired()])
     kind         = SelectField("Type", choices=[("vehicle", "Vehicle"), ("trailer", "Trailer")])
     notes        = TextAreaField("Notes", validators=[Optional()])
+    photo        = FileField("Vehicle photo",
+                             validators=[FileAllowed(["jpg", "jpeg", "png", "webp", "heic", "heif"],
+                                                     "Images only!")])
     notify_users = SelectMultipleField("Notify users", coerce=int)
     submit       = SubmitField("Save")
 

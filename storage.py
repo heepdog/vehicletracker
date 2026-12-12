@@ -1,7 +1,7 @@
 """
 storage.py
 ==========
-Image handling for issue attachments.
+Image handling for issue attachments and vehicle photos.
 
 Why this exists
 ---------------
@@ -14,15 +14,14 @@ We:
   5. Also produce a 400 px thumbnail for list views and inline emails.
 
 File layout on disk:
-    uploads/<issue_id>/<uuid>.jpg
-    uploads/<issue_id>/<uuid>_thumb.jpg
+    uploads/<uuid>.jpg
+    uploads/<uuid>_thumb.jpg
 
-The DB only ever stores the relative path (<issue_id>/<uuid>.jpg).
+The DB stores only the relative path to the full-size image.
 """
 
 import os
 import uuid
-import shutil
 from io import BytesIO
 from PIL import Image, ImageOps, UnidentifiedImageError
 from flask import current_app
@@ -46,12 +45,12 @@ def _ext_allowed(filename):
     return ext in current_app.config["ALLOWED_IMAGE_EXTENSIONS"]
 
 
-def save_issue_image(file_storage, issue_id):
+def save_image(file_storage):
     """
-    Validate, resize and persist one uploaded photo.
+    Validate, resize and persist one image for an issue or vehicle.
 
-    Returns a dict of metadata suitable for IssueAttachment(**meta),
-    or None if nothing was uploaded.
+    Returns metadata suitable for ImageAttachment(**meta), or None if nothing
+    was uploaded.
     Raises ValueError if the file type isn't in the allow-list.
     """
     if not file_storage or not file_storage.filename:
@@ -65,7 +64,7 @@ def save_issue_image(file_storage, issue_id):
         img.verify()  # catch truncated or corrupt files
         file_storage.stream.seek(0)  # reset for re-opening
         img = Image.open(file_storage.stream)
-    except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as e:
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
         raise ValueError("Invalid image file")
     img = ImageOps.exif_transpose(img)
     if img.mode not in ("RGB", "L"):
@@ -84,19 +83,18 @@ def save_issue_image(file_storage, issue_id):
 
     # 4) Write both files to disk.
     base      = current_app.config["UPLOAD_FOLDER"]
-    issue_dir = os.path.join(base, str(issue_id))
-    os.makedirs(issue_dir, exist_ok=True)
+    os.makedirs(base, exist_ok=True)
 
     uid         = uuid.uuid4().hex
     full_name   = f"{uid}.jpg"
     thumb_name  = f"{uid}_thumb.jpg"
-    with open(os.path.join(issue_dir, full_name),  "wb") as f:
+    with open(os.path.join(base, full_name),  "wb") as f:
         f.write(full_buf.getvalue())
-    with open(os.path.join(issue_dir, thumb_name), "wb") as f:
+    with open(os.path.join(base, thumb_name), "wb") as f:
         f.write(thumb_buf.getvalue())
 
     return {
-        "filename":      f"{issue_id}/{full_name}",
+        "filename":      full_name,
         "original_name": secure_filename(file_storage.filename),
         "content_type":  "image/jpeg",
         "size_bytes":    full_buf.tell(),
@@ -117,8 +115,18 @@ def thumb_path(attachment):
                         name.replace(".jpg", "_thumb.jpg"))
 
 
-def delete_issue_files(issue_id):
-    """Remove every image belonging to a given issue. Safe to call even if none exist."""
-    d = os.path.join(current_app.config["UPLOAD_FOLDER"], str(issue_id))
-    if os.path.isdir(d):
-        shutil.rmtree(d, ignore_errors=True)
+def delete_image(filename):
+    """Remove an image file and its thumbnail."""
+    root = current_app.config["UPLOAD_FOLDER"]
+    name = os.path.basename(filename)
+    paths = (
+        os.path.join(root, name),
+        os.path.join(root, f"{os.path.splitext(name)[0]}_thumb.jpg"),
+    )
+    for path in paths:
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            current_app.logger.warning("Could not remove image %s: %s", path, exc)

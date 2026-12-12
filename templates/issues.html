@@ -61,8 +61,6 @@
 </div>
 
 <table class="issues-table">
-<!-- ... The rest of your table code remains exactly the same ... -->
-<table class="issues-table">
   <thead>
     <tr>
       <th>State</th><th>Vehicle</th><th>Issue</th><th>Severity</th>
@@ -72,21 +70,26 @@
   <tbody>
   {% for i in issues %}
     <tr class="state-{{ i.state }} sev-{{ i.severity }}">
-      <td><span class="pill pill-{{ i.state }}">{{ i.state }}</span></td>
-      <td>
+      <td data-label="State"><div class="issue-cell-value"><span class="pill pill-{{ i.state }}">{{ i.state }}</span></div></td>
+      <td data-label="Vehicle">
+        <div class="issue-cell-value">
         <a href="{{ url_for('vehicle_issues', vid=i.vehicle.id) }}">
           {{ i.vehicle.name }} ({{ i.vehicle.plate }})
         </a>
+        </div>
       </td>
-      <td>
+      <td data-label="Issue">
+        <div class="issue-cell-value">
         <a href="{{ url_for('issue_show', iid=i.id) }}"><strong>{{ i.title }}</strong></a>
         {% if i.attachments %}
           <span class="photo-badge">📷 {{ i.attachments|length }}</span>
         {% endif %}
         <div class="hint">{{ i.description|truncate(120) }}</div>
+        </div>
       </td>
-      <td>{{ i.severity }}</td>
-      <td>
+      <td data-label="Severity"><div class="issue-cell-value">{{ i.severity }}</div></td>
+      <td data-label="Scheduled">
+        <div class="issue-cell-value">
         {% if i.scheduled_for %}
           {{ i.scheduled_for }}
           {% if i.state == 'overdue' %}
@@ -95,20 +98,40 @@
             <br><span class="hint">in {{ i.days_until_scheduled }} days</span>
           {% endif %}
         {% else %}—{% endif %}
+        </div>
       </td>
-      <td>{{ i.assigned_to or '—' }}</td>
-      <td>{{ i.reported_on }}<br><span class="hint">{{ i.reported_by }}</span></td>
-      <td class="actions">
-        {% if not i.resolved %}
-          <a class="btn-sm" href="{{ url_for('issue_schedule', iid=i.id) }}">Schedule</a>
-          <a class="btn-sm btn-ok" href="{{ url_for('issue_resolve', iid=i.id) }}">Complete</a>
-        {% else %}
-          <span class="hint">✔ {{ i.resolved_on }} by {{ i.resolved_by }}</span>
-        {% endif %}
+      <td data-label="Assigned to"><div class="issue-cell-value">{{ i.assigned_to or '—' }}</div></td>
+      <td data-label="Reported">
+        <div class="issue-cell-value">{{ i.reported_on }}<br><span class="hint">{{ i.reported_by }}</span></div>
+      </td>
+      <td class="actions" data-label="Actions">
+        <div class="issue-cell-value">
+          {% if i.resolved %}
+            <div class="resolved-summary hint">✔ {{ i.resolved_on }} by {{ i.resolved_by }}</div>
+          {% endif %}
+          <div class="row-actions">
+            {% if not i.resolved %}
+              <a class="btn-sm" href="{{ url_for('issue_schedule', iid=i.id) }}">Schedule</a>
+              <a class="btn-sm btn-ok" href="{{ url_for('issue_resolve', iid=i.id) }}">Complete</a>
+            {% else %}
+              <a class="btn-sm" href="{{ url_for('issue_show', iid=i.id) }}">View</a>
+            {% endif %}
+          </div>
+          <select class="mobile-action-select" aria-label="Actions for issue: {{ i.title }}"
+                  onchange="if (this.value) window.location.assign(this.value)">
+            <option value="">Choose action…</option>
+            {% if not i.resolved %}
+              <option value="{{ url_for('issue_schedule', iid=i.id) }}">Schedule</option>
+              <option value="{{ url_for('issue_resolve', iid=i.id) }}">Complete</option>
+            {% else %}
+              <option value="{{ url_for('issue_show', iid=i.id) }}">View</option>
+            {% endif %}
+          </select>
+        </div>
       </td>
     </tr>
   {% else %}
-    <tr><td colspan="8">No issues match these filters.</td></tr>
+    <tr><td colspan="8" class="empty-state">No issues match these filters.</td></tr>
   {% endfor %}
   </tbody>
 </table>

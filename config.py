@@ -55,7 +55,7 @@ class Config:
     UPLOAD_FOLDER = os.getenv("UPLOAD_FOLDER", os.path.join(BASE_DIR, "uploads"))
     # Hard ceiling per HTTP request (protects against huge uploads).
     MAX_CONTENT_LENGTH = 25 * 1024 * 1024  # 25 MB
-    # File extensions we accept for issue photos.
+    # File extensions accepted for image uploads.
     ALLOWED_IMAGE_EXTENSIONS = {"jpg", "jpeg", "png", "webp", "heic", "heif"}
     
     #---------------------------------------------------------------

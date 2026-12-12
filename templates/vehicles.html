@@ -2,21 +2,43 @@
 {% block content %}
 <h1>Vehicles</h1>
 <a class="btn" href="{{ url_for('vehicle_new') }}">+ New vehicle/trailer</a>
-<table>
+<table class="vehicles-list">
   <thead>
-    <tr><th>Name</th><th>Plate</th><th>Type</th><th>Notify</th><th>Status</th><th>Action</th></tr>
+    <tr><th>Name</th><th>Plate</th><th>Type</th><th>Notify</th><th>Status</th><th>Actions</th></tr>
   </thead>
 
   <tbody>
   {% for v in vehicles %}
     <tr>
-      <td>{{ v.name }}</td>
-      <td>{{ v.plate }}</td>
-      <td>{{ v.kind }}</td>
-      <td>{{ v.notify_users|map(attribute='email')|join(', ') }}</td>
-      <td>{{ v.status }}</td>
-      <td>
-        <a class="btn-sm" href="{{ url_for('vehicle_edit', vid=v.id) }}">Edit</a>
+      <td data-label="Name">
+        <div class="vehicle-list-name">
+          {% if v.photo %}
+            <a href="{{ url_for('attachment_full', aid=v.photo.id) }}"
+               aria-label="View photo of {{ v.name }}">
+              <img src="{{ url_for('attachment_thumb', aid=v.photo.id) }}"
+                   class="vehicle-list-thumb" alt="Photo of {{ v.name }}">
+            </a>
+          {% endif %}
+          <a href="{{ url_for('vehicle_show', vid=v.id) }}">{{ v.name }}</a>
+        </div>
+      </td>
+      <td data-label="Plate">{{ v.plate }}</td>
+      <td data-label="Type">{{ v.kind }}</td>
+      <td data-label="Notify">{{ v.notify_users|map(attribute='email')|join(', ') }}</td>
+      <td data-label="Status">{{ v.status }}</td>
+      <td data-label="Actions">
+        <div class="row-actions">
+          <a class="btn-sm" href="{{ url_for('vehicle_show', vid=v.id) }}">View</a>
+          <a class="btn-sm" href="{{ url_for('issue_new', vid=v.id) }}">+ Issue</a>
+          <a class="btn-sm" href="{{ url_for('vehicle_edit', vid=v.id) }}">Edit</a>
+        </div>
+        <select class="mobile-action-select" aria-label="Actions for {{ v.name }} ({{ v.plate }})"
+                onchange="if (this.value) window.location.assign(this.value)">
+          <option value="">Choose action…</option>
+          <option value="{{ url_for('vehicle_show', vid=v.id) }}">View</option>
+          <option value="{{ url_for('issue_new', vid=v.id) }}">+ Issue</option>
+          <option value="{{ url_for('vehicle_edit', vid=v.id) }}">Edit</option>
+        </select>
       </td>
     </tr>
   {% endfor %}

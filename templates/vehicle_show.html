@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>{{ vehicle.name }} ({{ vehicle.plate }})</h1>
+
+{% if vehicle.photo %}
+  <a class="vehicle-photo" href="{{ url_for('attachment_full', aid=vehicle.photo.id) }}">
+    <img src="{{ url_for('attachment_thumb', aid=vehicle.photo.id) }}"
+         alt="Photo of {{ vehicle.name }}">
+  </a>
+{% endif %}
+
+<p class="vehicle-actions">
+  <a class="btn" href="{{ url_for('issue_new', vid=vehicle.id) }}">+ Report issue</a>
+  <a class="btn-secondary" href="{{ url_for('inspection_new', vid=vehicle.id) }}">+ Record inspection</a>
+  <a class="btn-secondary" href="{{ url_for('vehicle_edit', vid=vehicle.id) }}">Edit vehicle</a>
+</p>
+
+<h2>Vehicle details</h2>
+<dl class="vehicle-details">
+  <div><dt>Name</dt><dd>{{ vehicle.name }}</dd></div>
+  <div><dt>Plate</dt><dd>{{ vehicle.plate }}</dd></div>
+  <div><dt>Type</dt><dd>{{ vehicle.kind }}</dd></div>
+  <div><dt>Notes</dt><dd>{{ vehicle.notes or '—' }}</dd></div>
+  <div><dt>Inspection status</dt><dd>{{ vehicle.status }}</dd></div>
+  <div><dt>Latest inspection</dt><dd>{{ vehicle.latest_inspection.performed_on if vehicle.latest_inspection else '—' }}</dd></div>
+  <div><dt>Inspection expires</dt><dd>{{ vehicle.expiry_date or '—' }}</dd></div>
+  <div><dt>Days until expiry</dt><dd>{{ vehicle.days_until_expiry if vehicle.days_until_expiry is not none else '—' }}</dd></div>
+  <div><dt>Notification subscribers</dt><dd>{{ vehicle.notify_users|map(attribute='email')|join(', ') or '—' }}</dd></div>
+</dl>
+
+<h2>Maintenance issues ({{ vehicle.issues|length }})</h2>
+<table class="vehicle-history-table">
+  <thead>
+    <tr><th>State</th><th>Issue</th><th>Severity</th><th>Reported</th><th>Scheduled</th><th>Assigned to</th></tr>
+  </thead>
+  <tbody>
+  {% for issue in vehicle.issues %}
+    <tr class="state-{{ issue.state }}">
+      <td data-label="State"><span class="pill pill-{{ issue.state }}">{{ issue.state }}</span></td>
+      <td data-label="Issue"><a href="{{ url_for('issue_show', iid=issue.id) }}">{{ issue.title }}</a></td>
+      <td data-label="Severity">{{ issue.severity }}</td>
+      <td data-label="Reported">{{ issue.reported_on }}</td>
+      <td data-label="Scheduled">{{ issue.scheduled_for or '—' }}</td>
+      <td data-label="Assigned to">{{ issue.assigned_to or '—' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="6" class="empty-state">No maintenance issues recorded.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<h2>Inspections ({{ vehicle.inspections|length }})</h2>
+<table class="vehicle-history-table">
+  <thead>
+    <tr><th>Performed on</th><th>Performed by</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+  {% for inspection in vehicle.inspections %}
+    <tr>
+      <td data-label="Performed on"><a href="{{ url_for('inspection_show', iid=inspection.id) }}">{{ inspection.performed_on }}</a></td>
+      <td data-label="Performed by">{{ inspection.performed_by or '—' }}</td>
+      <td data-label="Notes">{{ inspection.notes or '—' }}</td>
+    </tr>
+  {% else %}
+    <tr><td colspan="3" class="empty-state">No inspections recorded.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+
+<p><a class="btn-secondary" href="{{ url_for('vehicles') }}">Back to vehicles</a></p>
+{% endblock %}

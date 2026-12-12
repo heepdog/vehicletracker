@@ -1,13 +1,28 @@
 {% extends "base.html" %}
+{% from "macros/image_upload.html" import image_upload %}
 {% block content %}
 <h1>{% if vehicle %}Edit Vehicle{% else %}New Vehicle / Trailer{% endif %}</h1>
 
-<form method="post">
+<form method="post" enctype="multipart/form-data">
   {{ form.hidden_tag() }}
   <p>{{ form.name.label }} {{ form.name(size=40) }}</p>
   <p>{{ form.plate.label }} {{ form.plate(size=20) }}</p>
   <p>{{ form.kind.label }} {{ form.kind() }}</p>
   <p>{{ form.notes.label }}<br>{{ form.notes(rows=3, cols=40) }}</p>
+  {{ image_upload("photo", "vehicle-photo", legend="Vehicle photo",
+                  hint="Add a photo to help identify this vehicle or trailer.") }}
+  {% for error in form.photo.errors %}
+    <p class="flash error" role="alert">{{ error }}</p>
+  {% endfor %}
+  {% if vehicle and vehicle.photo %}
+    <p class="hint">Current photo:</p>
+    <div class="gallery">
+      <a href="{{ url_for('attachment_full', aid=vehicle.photo.id) }}">
+        <img src="{{ url_for('attachment_thumb', aid=vehicle.photo.id) }}"
+             class="gallery-thumb" alt="Current photo of {{ vehicle.name }}">
+      </a>
+    </div>
+  {% endif %}
   
   <p>
     {{ form.notify_users.label }}<br>

@@ -26,12 +26,13 @@ from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 
 from config import Config, encrypt_secret, decrypt_secret
-from models import db, seed_settings, User, Vehicle, Inspection, Issue, IssueAttachment, Setting
+from models import (db, seed_settings, User, Vehicle, Inspection, Issue,
+                    ImageAttachment, Setting)
 from forms import (LoginForm, VehicleForm, InspectionForm, IssueForm,
                    IssueScheduleForm, IssueResolveForm, SettingsForm, UserForm, UserEditForm)
 from email_service import mail, send_issue_report, send_issue_resolved_email
 from scheduler import start_scheduler, reschedule
-from storage import save_issue_image, full_path, thumb_path, delete_issue_files
+from storage import save_image, full_path, thumb_path, delete_image
 from flask_wtf.csrf import generate_csrf
 
 import markdown  # <-- Add this import at the top
@@ -141,11 +142,20 @@ def vehicles():
                            vehicles=Vehicle.query.order_by(Vehicle.name).all())
 
 
+@app.route("/vehicles/<int:vid>")
+@login_required
+def vehicle_show(vid):
+    vehicle = Vehicle.query.get_or_404(vid)
+    return render_template("vehicle_show.html", vehicle=vehicle)
+
+
 @app.route("/vehicles/new", methods=["GET", "POST"])
 @login_required
 def vehicle_new():
     """Create a vehicle and choose who gets notified about it."""
     form = VehicleForm()
+    form.photo.data = next(
+        (photo for photo in request.files.getlist("photo") if photo.filename), None)
     users = User.query.order_by(User.email).all()
     form.notify_users.choices = [(u.id, u.email) for u in users]
     if form.validate_on_submit():
@@ -157,6 +167,15 @@ def vehicle_new():
         )
         v.notify_users = User.query.filter(User.id.in_(form.notify_users.data)).all()
         db.session.add(v)
+        try:
+            photo_data = save_image(form.photo.data)
+        except ValueError as exc:
+            db.session.rollback()
+            form.photo.errors.append(str(exc))
+            return render_template("vehicle_form.html", form=form)
+        if photo_data:
+            v.photo = ImageAttachment(
+                uploaded_by=current_user.email, **photo_data)
         db.session.commit()
         flash("Vehicle created", "success")
         return redirect(url_for("vehicles"))
@@ -181,12 +200,22 @@ def inspection_new(vid):
         return redirect(url_for("dashboard"))
     return render_template("inspection_form.html", form=form, vehicle=v)
 
+
+@app.route("/inspections/<int:iid>")
+@login_required
+def inspection_show(iid):
+    inspection = Inspection.query.get_or_404(iid)
+    return render_template("inspection_show.html", inspection=inspection)
+
+
 @app.route("/vehicles/<int:vid>/edit", methods=["GET", "POST"])
 @login_required
 def vehicle_edit(vid):
     """Edit a vehicle's details and update its notify recipients."""
     v = Vehicle.query.get_or_404(vid)
     form = VehicleForm(obj=v)
+    form.photo.data = next(
+        (photo for photo in request.files.getlist("photo") if photo.filename), None)
     
     users = User.query.order_by(User.email).all()
     form.notify_users.choices = [(u.id, u.email) for u in users]
@@ -196,6 +225,13 @@ def vehicle_edit(vid):
         form.notify_users.data = [u.id for u in v.notify_users]
 
     if form.validate_on_submit():
+        try:
+            photo_data = save_image(form.photo.data)
+        except ValueError as exc:
+            form.photo.errors.append(str(exc))
+            return render_template("vehicle_form.html", form=form, vehicle=v)
+
+        old_photo_filename = None
         v.name  = form.name.data
         v.plate = form.plate.data.upper()
         v.kind  = form.kind.data
@@ -203,8 +239,19 @@ def vehicle_edit(vid):
         
         # Update the many-to-many relationship
         v.notify_users = User.query.filter(User.id.in_(form.notify_users.data)).all()
+        if photo_data:
+            if v.photo:
+                old_photo_filename = v.photo.filename
+                for key, value in photo_data.items():
+                    setattr(v.photo, key, value)
+                v.photo.uploaded_by = current_user.email
+            else:
+                v.photo = ImageAttachment(
+                    uploaded_by=current_user.email, **photo_data)
         
         db.session.commit()
+        if old_photo_filename:
+            delete_image(old_photo_filename)
         flash(f"Vehicle {v.name} updated", "success")
         return redirect(url_for("vehicles"))
 
@@ -302,10 +349,10 @@ def issue_new(vid):
             if not f:
                 continue
             try:
-                meta = save_issue_image(f, issue.id)
+                meta = save_image(f)
                 if meta:
                     meta.update(uploaded_by=current_user.email)
-                    att = IssueAttachment(issue_id=issue.id, **meta)
+                    att = ImageAttachment(issue_id=issue.id, **meta)
                     db.session.add(att)
                     saved.append(att)
             except Exception as e:
@@ -351,10 +398,10 @@ def issue_edit(iid):
             if not f:
                 continue
             try:
-                meta = save_issue_image(f, issue.id)
+                meta = save_image(f)
                 if meta:
                     meta.update(uploaded_by=current_user.email)
-                    att = IssueAttachment(issue_id=issue.id, **meta)
+                    att = ImageAttachment(issue_id=issue.id, **meta)
                     db.session.add(att)
                     saved.append(att)
             except Exception as e:
@@ -425,7 +472,7 @@ def issue_resolve(iid):
 @login_required
 def attachment_full(aid):
     """Stream the full-size image. Served by DB id (no path traversal risk)."""
-    att = IssueAttachment.query.get_or_404(aid)
+    att = ImageAttachment.query.get_or_404(aid)
     return send_file(full_path(att), mimetype=att.content_type or "image/jpeg",
                      max_age=3600)
 
@@ -434,7 +481,7 @@ def attachment_full(aid):
 @login_required
 def attachment_thumb(aid):
     """Stream the thumbnail. Falls back to the full image if missing."""
-    att = IssueAttachment.query.get_or_404(aid)
+    att = ImageAttachment.query.get_or_404(aid)
     p = thumb_path(att)
     if not os.path.exists(p):
         p = full_path(att)

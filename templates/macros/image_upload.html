@@ -1,0 +1,26 @@
+{% macro image_upload(name, input_id, multiple=false, legend="Photos", hint="Take a photo or choose one from your gallery.") -%}
+<fieldset data-image-uploader data-multiple="{{ 'true' if multiple else 'false' }}">
+  <legend>{{ legend }}</legend>
+  <p class="hint">{{ hint }}</p>
+
+  <label class="camera-btn" for="{{ input_id }}-camera">📷 Take photo</label>
+  <input id="{{ input_id }}-camera" type="file" name="{{ name }}" accept="image/*"
+         capture="environment" {{ "multiple" if multiple else "" }} hidden>
+
+  <label class="camera-btn secondary" for="{{ input_id }}-gallery">🖼 Choose from gallery</label>
+  <input id="{{ input_id }}-gallery" type="file" name="{{ name }}" accept="image/*"
+         {{ "multiple" if multiple else "" }} hidden>
+
+  <div class="preview-grid" data-image-preview></div>
+
+  <dialog class="upload-modal" aria-labelledby="{{ input_id }}-modal-title"
+          aria-live="polite">
+    <div class="upload-modal-content">
+      <span class="upload-spinner" aria-hidden="true"></span>
+      <h2 id="{{ input_id }}-modal-title">Uploading…</h2>
+      <p>Please keep this page open while the image is uploaded.</p>
+    </div>
+  </dialog>
+</fieldset>
+<script src="{{ url_for('static', filename='image_upload.js') }}" defer></script>
+{%- endmacro %}

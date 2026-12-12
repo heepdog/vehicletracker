@@ -1,5 +1,6 @@
 {# issue_form.html — used for both creating a new issue AND editing an existing one. #}
 {% extends "base.html" %}
+{% from "macros/image_upload.html" import image_upload %}
 {% block content %}
 <h1>{% if issue %}Edit Issue{% else %}Report Issue{% endif %} — {{ vehicle.name }} ({{ vehicle.plate }})</h1>
 <p class="hint">
@@ -23,29 +24,19 @@
     <p>{{ form.assigned_to.label }} {{ form.assigned_to(size=40) }}</p>
   </fieldset>
 
-  <fieldset>
-    <legend>Photos</legend>
-    <p class="hint">Tap "Take photo" to open the camera, or choose from gallery.</p>
-
-    <label class="camera-btn" for="photo-input">📷 Take photo</label>
-    <input id="photo-input" type="file" name="photos" accept="image/*"
-           capture="environment" multiple hidden>
-
-    <label class="camera-btn secondary" for="gallery-input">🖼 Choose from gallery</label>
-    <input id="gallery-input" type="file" name="photos" accept="image/*" multiple hidden>
-
-    <div id="preview" class="preview-grid"></div>
-    
-    {# Show existing photos if we are editing #}
-    {% if issue and issue.attachments %}
-      <p class="hint" style="margin-top: 1rem;">Currently attached ({{ issue.attachments|length }}):</p>
-      <div class="gallery">
-        {% for a in issue.attachments %}
-          <img src="{{ url_for('attachment_thumb', aid=a.id) }}" class="gallery-thumb">
-        {% endfor %}
-      </div>
-    {% endif %}
-  </fieldset>
+  {{ image_upload("photos", "issue-photos", multiple=true, legend="Photos",
+                  hint='Tap "Take photo" to open the camera, or choose from gallery.') }}
+  {% for error in form.photos.errors %}
+    <p class="flash error" role="alert">{{ error }}</p>
+  {% endfor %}
+  {% if issue and issue.attachments %}
+    <p class="hint" style="margin-top: 1rem;">Currently attached ({{ issue.attachments|length }}):</p>
+    <div class="gallery">
+      {% for a in issue.attachments %}
+        <img src="{{ url_for('attachment_thumb', aid=a.id) }}" class="gallery-thumb">
+      {% endfor %}
+    </div>
+  {% endif %}
 
   <p>
     {{ form.submit(class_="btn", value="Save changes" if issue else "Report issue") }}
@@ -53,22 +44,4 @@
   </p>
 </form>
 
-<script>
-  // Show a live thumbnail preview of picked/taken photos.
-  const preview = document.getElementById('preview');
-  document.querySelectorAll('input[type=file][name=photos]').forEach(inp => {
-    inp.addEventListener('change', () => {
-      preview.innerHTML = '';
-      for (const f of inp.files) {
-        if (!f.type.startsWith('image/')) continue;
-        const url = URL.createObjectURL(f);
-        const img = document.createElement('img');
-        img.src = url;
-        img.className = 'preview-thumb';
-        img.onload = () => URL.revokeObjectURL(url);
-        preview.appendChild(img);
-      }
-    });
-  });
-</script>
 {% endblock %}

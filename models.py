@@ -11,7 +11,7 @@ Vehicle          – a truck or a trailer. Tracks its own inspection history
 Inspection       – a single inspection event on a vehicle (valid 1 year).
 Issue            – a problem found on a vehicle. Can be scheduled, assigned,
                    and eventually marked complete. Many per vehicle.
-IssueAttachment  – one photo attached to an issue (usually captured on a phone).
+ImageAttachment  – an image attached to an issue or vehicle.
 Setting          – global key/value config editable from the /config page.
 
 Derived properties
@@ -24,6 +24,7 @@ needing a background updater.
 from datetime import date, datetime, timedelta
 from flask_sqlalchemy import SQLAlchemy
 from flask_login import UserMixin
+from sqlalchemy import CheckConstraint
 from werkzeug.security import generate_password_hash, check_password_hash
 
 db = SQLAlchemy()
@@ -76,6 +77,9 @@ class Vehicle(db.Model):
         "Issue", backref="vehicle",
         cascade="all, delete-orphan",
         order_by="desc(Issue.reported_on)")
+    photo = db.relationship(
+        "ImageAttachment", back_populates="vehicle", uselist=False,
+        cascade="all, delete-orphan")
 
     # Users who receive emails about this vehicle (plus global recipients).
     notify_users = db.relationship("User", secondary=vehicle_notify_users,
@@ -146,6 +150,10 @@ class Issue(db.Model):
     resolved_on     = db.Column(db.Date)
     resolved_by     = db.Column(db.String(120))
     resolution_note = db.Column(db.Text)
+    attachments = db.relationship(
+        "ImageAttachment", back_populates="issue",
+        cascade="all, delete-orphan",
+        order_by="ImageAttachment.uploaded_at")
 
     @property
     def state(self):
@@ -163,10 +171,19 @@ class Issue(db.Model):
         return (self.scheduled_for - date.today()).days
 
 
-class IssueAttachment(db.Model):
-    """A photo attached to an issue. Stored as two JPEGs on disk (full + thumb)."""
+class ImageAttachment(db.Model):
+    """An image belonging to either one issue or one vehicle."""
+    __table_args__ = (
+        CheckConstraint(
+            "(issue_id IS NOT NULL AND vehicle_id IS NULL) OR "
+            "(issue_id IS NULL AND vehicle_id IS NOT NULL)",
+            name="ck_image_attachment_single_owner",
+        ),
+    )
+
     id            = db.Column(db.Integer, primary_key=True)
-    issue_id      = db.Column(db.Integer, db.ForeignKey("issue.id"), nullable=False)
+    issue_id      = db.Column(db.Integer, db.ForeignKey("issue.id"))
+    vehicle_id    = db.Column(db.Integer, db.ForeignKey("vehicle.id"), unique=True)
     filename      = db.Column(db.String(255), nullable=False)  # relative path
     original_name = db.Column(db.String(255))                  # as uploaded
     content_type  = db.Column(db.String(60))
@@ -176,10 +193,8 @@ class IssueAttachment(db.Model):
     uploaded_at   = db.Column(db.DateTime, default=datetime.utcnow)
     uploaded_by   = db.Column(db.String(120))
 
-    issue = db.relationship(
-        "Issue",
-        backref=db.backref("attachments", cascade="all, delete-orphan",
-                           order_by="IssueAttachment.uploaded_at"))
+    issue   = db.relationship("Issue", back_populates="attachments")
+    vehicle = db.relationship("Vehicle", back_populates="photo")
 
 
 class Setting(db.Model):

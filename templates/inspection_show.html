@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Inspection — {{ inspection.vehicle.name }}</h1>
+
+<p class="hint">
+  <a href="{{ url_for('vehicle_show', vid=inspection.vehicle.id) }}">
+    {{ inspection.vehicle.name }} ({{ inspection.vehicle.plate }})
+  </a>
+</p>
+
+<table>
+  <tbody>
+    <tr><th>Performed on</th><td>{{ inspection.performed_on }}</td></tr>
+    <tr><th>Performed by</th><td>{{ inspection.performed_by or '—' }}</td></tr>
+    <tr><th>Notes</th><td>{{ inspection.notes or '—' }}</td></tr>
+  </tbody>
+</table>
+
+<p><a class="btn-secondary" href="{{ url_for('vehicle_show', vid=inspection.vehicle.id) }}">Back to vehicle</a></p>
+{% endblock %}

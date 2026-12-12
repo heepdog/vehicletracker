@@ -48,7 +48,7 @@ def check_expirations(app):
 # -----------------------------------------------------------------------------
 def cleanup_old_attachments(app):
     """Delete photos for issues resolved more than N days ago (per Setting)."""
-    from storage import delete_issue_files
+    from storage import delete_image
     with app.app_context():
         days = Setting.get_int("attachment_retention_days", 365)
         if days <= 0:
@@ -60,8 +60,8 @@ def cleanup_old_attachments(app):
         ).all()
         for issue in stale:
             if issue.attachments:
-                delete_issue_files(issue.id)
                 for a in list(issue.attachments):
+                    delete_image(a.filename)
                     db.session.delete(a)
                 app.logger.info(f"Purged attachments for issue {issue.id}")
         db.session.commit()

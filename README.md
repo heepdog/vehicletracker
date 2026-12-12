@@ -1,12 +1,12 @@
 # Inspection Tracker
 
-A small Flask web app for tracking annual **vehicle and trailer inspections**, managing **issues** that arise during the year, and emailing the right people at the right times. Designed to work well on a phone, including **capturing photos with the device camera** when reporting an issue.
+A small Flask web app for tracking annual **vehicle and trailer inspections**, managing **issues** that arise during the year, and emailing the right people at the right times. Designed to work well on a phone, including capturing photos when reporting issues or identifying vehicles.
 
 <!-- USER_DOCS_START -->
 
 ## What it does
 
-- **Vehicles & trailers** — one record each, with a 1-year inspection clock.
+- **Vehicles & trailers** — one record each, with an identifying photo and a 1-year inspection clock.
 - **Inspections** — record the date; the clock resets automatically.
 - **Dashboard** — colour-coded status for every vehicle: `valid`, `expiring (≤30 days)`, `expired`, `missing`.
 - **Expiry email alerts** — a daily job emails subscribers at configurable checkpoints (e.g. 30, 14, 7, 0 days before expiry).
@@ -43,7 +43,7 @@ open ──schedule──▶ scheduled ──(date passes)──▶ overdue
 
 ## Managing vehicles & notify recipients
 
-When creating or editing a vehicle, you choose which users receive emails about it.
+When creating or editing a vehicle, you can add or replace its identifying photo and choose which users receive emails about it.
 
 - **Notify Users:** Hold `Ctrl` (Windows) or `Cmd` (Mac) to select multiple users from the list. These users receive expiry alerts and issue reports for that specific vehicle.
 - **Global Recipients:** (Set in `/config` by an admin) These addresses receive alerts for *all* vehicles, acting as a safety net.
@@ -67,8 +67,7 @@ When emails are sent:
 
 ## Image uploads (Taking Photos)
 
-The report form has a **"Take photo"** button that opens the rear camera on your phone, and a **"Choose from gallery"** button. 
-Only one is used per submission, and you can attach multiple photos at once.
+The vehicle form accepts one identifying photo. Issue reports support multiple photos. Both forms have a **"Take photo"** button that opens the rear camera on your phone and a **"Choose from gallery"** button. A progress dialog appears while selected images upload.
 
 If the camera won't open on your phone, the site must be served over **HTTPS**. iOS and Android refuse camera access on plain HTTP (except localhost).
 
