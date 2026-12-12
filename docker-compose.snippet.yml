@@ -1,0 +1,19 @@
+  web:
+    build: ./vehicletracker
+    container_name: flask-gunicorn
+    restart: unless-stopped
+    expose:
+      - "5000"
+    volumes:
+      - ./data/inspections.db:/app/inspections.db
+      - ./data/uploads:/app/uploads
+    env_file:
+      - ./.env
+    environment:
+      - TZ=America/Chicago
+      - VIRTUAL_HOST=<domainname>
+      - VIRTUAL_PORT=5000
+      - LETSENCRYPT_HOST=<domainname>
+      - LETSENCRYPT_EMAIL=<encryptEmail>
+      - CLIENT_MAX_BODY_SIZE=25M
+

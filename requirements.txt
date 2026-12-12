@@ -24,3 +24,4 @@ tzlocal==5.4.5
 Werkzeug==3.1.9
 WTForms==3.1.2
 cryptography==51.0
+gunicorn==27.0.1
