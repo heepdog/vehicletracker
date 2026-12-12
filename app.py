@@ -34,6 +34,8 @@ from scheduler import start_scheduler, reschedule
 from storage import save_issue_image, full_path, thumb_path, delete_issue_files
 from flask_wtf.csrf import generate_csrf
 
+import markdown  # <-- Add this import at the top
+
 # -----------------------------------------------------------------------------
 # App & extension wiring
 # -----------------------------------------------------------------------------
@@ -596,6 +598,54 @@ def config_test_email():
         flash(f"Test email failed: {e}", "error")
     return redirect(url_for("config"))
 
+# =============================================================================
+# HELP / DOCUMENTATION
+# =============================================================================
+@app.route("/help")
+@login_required
+def help_page():
+    """Reads the README.md and extracts only the User Documentation."""
+    readme_path = os.path.join(app.root_path, "README.md")
+    
+    try:
+        with open(readme_path, "r", encoding="utf-8") as f:
+            content = f.read()
+    except FileNotFoundError:
+        return "README.md not found on the server.", 404
+
+    # Extract only the text between our markers
+    start_marker = "<!-- USER_DOCS_START -->"
+    end_marker = "<!-- USER_DOCS_END -->"
+    
+    if start_marker in content and end_marker in content:
+        # Split the text and grab the middle part
+        user_content = content.split(start_marker)[1].split(end_marker)[0]
+    else:
+        # Fallback: if markers are missing, show the whole file
+        user_content = content
+
+    # Convert the extracted Markdown to HTML
+    html_content = markdown.markdown(user_content, extensions=['fenced_code', 'tables'])
+    
+    return render_template("help.html", content=html_content)
+
+@app.route("/help/admin")
+@login_required
+@admin_required  # Only admins can see this
+def help_admin():
+    """Shows the FULL README, intended for admins."""
+    readme_path = os.path.join(app.root_path, "README.md")
+    
+    try:
+        with open(readme_path, "r", encoding="utf-8") as f:
+            content = f.read()
+    except FileNotFoundError:
+        return "README.md not found on the server.", 404
+
+    # Render the ENTIRE markdown file
+    html_content = markdown.markdown(content, extensions=['fenced_code', 'tables'])
+    
+    return render_template("help.html", content=html_content, is_admin_view=True)
 
 # =============================================================================
 # Boot

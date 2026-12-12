@@ -113,6 +113,69 @@ p:has(.btn), p:has(.btn-secondary) {
   margin: 1rem 0;
 }
 
+/* ---- Markdown Help Page ---- */
+.help-container {
+  background: #fff;
+  padding: 2rem;
+  border-radius: .5rem;
+  border: 1px solid #e5e7eb;
+  max-width: 900px;
+  margin: auto;
+}
+
+.markdown-body h1, 
+.markdown-body h2, 
+.markdown-body h3 {
+  border-bottom: 1px solid #e5e7eb;
+  padding-bottom: .3em;
+  margin-top: 1.5em;
+  margin-bottom: .5em;
+}
+
+.markdown-body h1 { font-size: 2em; }
+.markdown-body h2 { font-size: 1.5em; }
+.markdown-body h3 { font-size: 1.25em; }
+
+.markdown-body p, 
+.markdown-body ul, 
+.markdown-body ol {
+  margin-bottom: 1em;
+  line-height: 1.6;
+  color: #374151;
+}
+
+.markdown-body code {
+  background: #f3f4f6;
+  padding: 0.2em 0.4em;
+  border-radius: 3px;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 85%;
+}
+
+.markdown-body pre {
+  background: #1f2937;
+  color: #f3f4f6;
+  padding: 1rem;
+  border-radius: .5rem;
+  overflow-x: auto;
+  margin-bottom: 1em;
+}
+
+.markdown-body pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.markdown-body table {
+  margin-bottom: 1em;
+}
+
+.markdown-body th, 
+.markdown-body td {
+  border: 1px solid #e5e7eb;
+}
+
 /* ---- Camera & Photo Previews ---- */
 .camera-btn {
   display:inline-block; padding:.7rem 1rem; background:#2563eb; color:#fff;

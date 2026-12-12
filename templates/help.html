@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="help-container">
+  
+  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+    <a href="{{ url_for('dashboard') }}" class="btn-secondary">← Back to App</a>
+    
+    {# Show a toggle button if the user is an admin #}
+    {% if current_user.is_admin %}
+      {% if is_admin_view %}
+        <a href="{{ url_for('help_page') }}" class="btn">Switch to User Guide</a>
+      {% else %}
+        <a href="{{ url_for('help_admin') }}" class="btn">Switch to Admin/Dev Guide</a>
+      {% endif %}
+    {% endif %}
+  </div>
+  
+  <hr style="border: 0; border-top: 1px solid #e5e7eb; margin-bottom: 2rem;">
+
+  <div class="markdown-body">
+    {{ content | safe }}
+  </div>
+</div>
+{% endblock %}
