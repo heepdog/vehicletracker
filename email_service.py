@@ -19,6 +19,7 @@ import os
 
 from models import Setting
 from storage import thumb_path
+from config import decrypt_secret
 
 mail = Mail()
 
@@ -30,7 +31,7 @@ def _refresh_mail_config():
         MAIL_PORT           = Setting.get_int("smtp_port", current_app.config.get("MAIL_PORT", 587)),
         MAIL_USE_TLS        = Setting.get_bool("smtp_use_tls", True),
         MAIL_USERNAME       = Setting.get("smtp_username", current_app.config.get("MAIL_USERNAME")),
-        MAIL_PASSWORD       = Setting.get("smtp_password", current_app.config.get("MAIL_PASSWORD")),
+        MAIL_PASSWORD       = decrypt_secret(Setting.get("smtp_password", current_app.config.get("MAIL_PASSWORD"))),
         MAIL_DEFAULT_SENDER = Setting.get("mail_sender",   current_app.config.get("MAIL_DEFAULT_SENDER")),
     )
 

@@ -191,7 +191,7 @@ class Setting(db.Model):
 
     @staticmethod
     def get(key, default=None):
-        s = Setting.query.get(key)
+        s = db.session.get(Setting, key)
         return s.value if s else default
 
     @staticmethod
@@ -217,7 +217,7 @@ class Setting(db.Model):
 
     @staticmethod
     def set(key, value):
-        s = Setting.query.get(key)
+        s = db.session.get(Setting, key)
         if s:
             s.value = str(value)
         else:
@@ -243,6 +243,6 @@ DEFAULT_SETTINGS = {
 def seed_settings():
     """Insert any missing default settings. Safe to call on every boot."""
     for k, v in DEFAULT_SETTINGS.items():
-        if Setting.query.get(k) is None:
+        if db.session.get(Setting, k) is None:
             db.session.add(Setting(key=k, value=v))
     db.session.commit()

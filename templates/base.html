@@ -30,7 +30,12 @@
     <div class="nav-user">
       {% if current_user.is_authenticated %}
         <span>{{ current_user.email }}</span>
-        <a href="{{ url_for('logout') }}">Logout</a>
+         <form method="post" action="{{ url_for('logout') }}" style="display:inline; margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token_input() }}">
+          <button type="submit" style="background:none; border:none; padding:0; color:inherit; font:inherit; cursor:pointer; text-decoration:underline;">
+            Logout
+          </button>
+        </form>
       {% endif %}
     </div>
   </div>

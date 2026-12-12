@@ -25,7 +25,7 @@ from flask import (Flask, render_template, redirect, url_for, request,
 from flask_login import (LoginManager, login_user, logout_user,
                          login_required, current_user)
 
-from config import Config
+from config import Config, encrypt_secret, decrypt_secret
 from models import db, seed_settings, User, Vehicle, Inspection, Issue, IssueAttachment, Setting
 from forms import (LoginForm, VehicleForm, InspectionForm, IssueForm,
                    IssueScheduleForm, IssueResolveForm, SettingsForm, UserForm, UserEditForm)
@@ -55,7 +55,8 @@ login_manager.login_view = "login"
 
 @login_manager.user_loader
 def load_user(uid):
-    return User.query.get(int(uid))
+    user = db.session.get(User, int(uid))
+    return user if (user and user.is_active) else None
 
 
 def admin_required(f):
@@ -76,14 +77,14 @@ def login():
     form = LoginForm()
     if form.validate_on_submit():
         user = User.query.filter_by(email=form.email.data.lower()).first()
-        if user and user.check_password(form.password.data):
+        if user and user.is_active and user.check_password(form.password.data):
             login_user(user)
             return redirect(url_for("dashboard"))
         flash("Invalid credentials", "error")
     return render_template("login.html", form=form)
 
 
-@app.route("/logout")
+@app.route("/logout", methods=["POST"])
 @login_required
 def logout():
     logout_user()
@@ -567,14 +568,18 @@ def config():
         Setting.set("smtp_username",     form.smtp_username.data or "")
         # Only overwrite the password if a new one was typed.
         if form.smtp_password.data:
-            Setting.set("smtp_password", form.smtp_password.data)
-        Setting.set("mail_sender",       form.mail_sender.data)
+            Setting.set("smtp_password", encrypt_secret(form.smtp_password.data))
+            Setting.set("mail_sender",       form.mail_sender.data)
         Setting.set("global_recipients", form.global_recipients.data or "")
         db.session.commit()
 
         h, m = reschedule(app)
         flash(f"Settings saved. Daily check now runs at {h:02d}:{m:02d}.", "success")
         return redirect(url_for("config"))
+    elif request.method == "POST":
+        for field, errors in form.errors.items():
+            for error in errors:
+                flash(f"Error in {getattr(form, field).label.text}: {error}", "error")
 
     return render_template("config.html", form=form)
 
@@ -662,8 +667,18 @@ def bootstrap():
             db.session.commit()
             print("Created default admin: admin@example.com / changeme")
 
+# =============================================================================
+# After-request security headers
+# =============================================================================
+@app.after_request
+def add_security_headers(response):
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "SAMEORIGIN"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
+
+bootstrap()
+start_scheduler(app)
 
 if __name__ == "__main__":
-    bootstrap()
-    start_scheduler(app)
     app.run(debug=True)

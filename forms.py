@@ -11,7 +11,7 @@ from flask_wtf.file import MultipleFileField, FileAllowed
 from wtforms import (StringField, TextAreaField, SelectField,
                      SelectMultipleField, DateField, PasswordField,
                      SubmitField, IntegerField, BooleanField)
-from wtforms.validators import DataRequired, Email, Optional, NumberRange
+from wtforms.validators import DataRequired, InputRequired, Email, Optional, NumberRange
 from wtforms.validators import EqualTo, Length
 
 
@@ -71,13 +71,13 @@ class SettingsForm(FlaskForm):
     alert_days   = StringField("Alert days before expiry (comma-separated)",
                                validators=[DataRequired()])
     alert_hour   = IntegerField("Daily check hour (0–23)",
-                                validators=[DataRequired(), NumberRange(min=0, max=23)])
+                                validators=[InputRequired(), NumberRange(min=0, max=23)])
     alert_minute = IntegerField("Daily check minute (0–59)",
-                                validators=[DataRequired(), NumberRange(min=0, max=59)])
+                                validators=[InputRequired(), NumberRange(min=0, max=59)])
 
     smtp_server   = StringField("SMTP server", validators=[DataRequired()])
     smtp_port     = IntegerField("SMTP port",
-                                 validators=[DataRequired(), NumberRange(min=1, max=65535)])
+                                 validators=[InputRequired(), NumberRange(min=1, max=65535)])
     smtp_use_tls  = BooleanField("Use TLS")
     smtp_username = StringField("SMTP username", validators=[Optional()])
     smtp_password = PasswordField("SMTP password", validators=[Optional()])

@@ -24,7 +24,7 @@ import os
 import uuid
 import shutil
 from io import BytesIO
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 from flask import current_app
 from werkzeug.utils import secure_filename
 
@@ -39,7 +39,7 @@ except ImportError:
 MAX_DIM       = 1600       # longest edge of the stored image
 THUMB_DIM     = 400        # longest edge of the thumbnail
 JPEG_QUALITY  = 82
-
+Image.MAX_IMAGE_PIXELS = 60_000_000  # ~10k x 10k, prevents DoS via huge uploads
 
 def _ext_allowed(filename):
     ext = filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
@@ -60,7 +60,13 @@ def save_issue_image(file_storage, issue_id):
         raise ValueError("Unsupported image type")
 
     # 1) Load into Pillow, honor orientation, normalize to RGB.
-    img = Image.open(file_storage.stream)
+    try:
+        img = Image.open(file_storage.stream)
+        img.verify()  # catch truncated or corrupt files
+        file_storage.stream.seek(0)  # reset for re-opening
+        img = Image.open(file_storage.stream)
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError) as e:
+        raise ValueError("Invalid image file")
     img = ImageOps.exif_transpose(img)
     if img.mode not in ("RGB", "L"):
         img = img.convert("RGB")
