@@ -410,11 +410,12 @@ def issue_edit(iid):
 
         db.session.flush() # Give new attachments IDs
 
-        # If photos were added, send an email update
-        if saved:
+        # Added photos continue to trigger an email; the explicit action can
+        # also send the update when no new photos were attached.
+        if saved or request.form.get("action") == "save_and_email":
             try:
-                send_issue_report(issue, attachments=saved)
-                flash("Issue updated and new photos emailed to subscribers", "success")
+                send_issue_report(issue, attachments=saved, is_update=True)
+                flash("Issue updated and emailed to subscribers", "success")
             except Exception as e:
                 app.logger.error(f"Email failed: {e}")
                 flash("Issue updated, but email failed to send", "warning")

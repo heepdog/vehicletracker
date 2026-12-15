@@ -82,8 +82,8 @@ def send_inspection_alert(vehicle, days_left):
     send_email(subject, recipients, body)
 
 
-def send_issue_report(issue, attachments=None):
-    """Sent the moment a new issue is reported. Inlines thumbnails via CID.
+def send_issue_report(issue, attachments=None, is_update=False):
+    """Email an issue report or update. Inlines thumbnails via CID.
 
     Reply-To is set to the reporter's email so recipients can reply directly
     to the person who found the issue.
@@ -94,9 +94,11 @@ def send_issue_report(issue, attachments=None):
         current_app.logger.warning(f"No recipients configured for {v.plate}")
         return
 
-    subject = f"[ISSUE {issue.severity.upper()}] {v.name} ({v.plate}) - {issue.title}"
+    subject_prefix = "ISSUE UPDATE" if is_update else "ISSUE"
+    subject = f"[{subject_prefix} {issue.severity.upper()}] {v.name} ({v.plate}) - {issue.title}"
     body = (
-        f"A new issue has been reported for {v.name} ({v.plate}).\n\n"
+        f"{'An issue has been updated' if is_update else 'A new issue has been reported'} "
+        f"for {v.name} ({v.plate}).\n\n"
         f"Title: {issue.title}\n"
         f"Severity: {issue.severity}\n"
         f"Reported by: {issue.reported_by}\n"
@@ -105,10 +107,11 @@ def send_issue_report(issue, attachments=None):
         f"Assigned to: {issue.assigned_to or 'unassigned'}\n\n"
         f"Description:\n{issue.description}\n"
     )
-    if attachments:
+    if attachments or is_update:
         base = current_app.config.get("PUBLIC_URL", "")
-        body += (f"\n{len(attachments)} photo(s) attached.\n"
-                 f"View online: {base}/issues/{issue.id}\n")
+        if attachments:
+            body += f"\n{len(attachments)} photo(s) attached.\n"
+        body += f"View online: {base}/issues/{issue.id}\n"
 
     _refresh_mail_config()
 
@@ -134,7 +137,7 @@ def send_issue_report(issue, attachments=None):
                     content_type="image/jpeg",
                     data=fh.read(),
                     disposition="inline",
-                    headers={"Content-ID": f"<thumb-{att.id}>"},
+                    headers=[("Content-ID", f"<thumb-{att.id}>")],
                 )
     mail.send(msg)
     issue.email_sent = True

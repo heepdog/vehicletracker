@@ -5,7 +5,7 @@
 <h1>{% if issue %}Edit Issue{% else %}Report Issue{% endif %} — {{ vehicle.name }} ({{ vehicle.plate }})</h1>
 <p class="hint">
   {% if issue %}
-    Submitting will save changes. Adding photos will email an update to subscribers.
+    Save changes to update the issue. Adding photos emails an update; use "Save and email" to email subscribers without adding photos.
   {% else %}
     Submitting emails everyone subscribed to this vehicle.
   {% endif %}
@@ -40,6 +40,9 @@
 
   <p>
     {{ form.submit(class_="btn", value="Save changes" if issue else "Report issue") }}
+    {% if issue %}
+      <button type="submit" class="btn-secondary" name="action" value="save_and_email">Save and email</button>
+    {% endif %}
     <a href="{{ url_for('issue_show', iid=issue.id) if issue else url_for('issues') }}" class="btn-secondary">Cancel</a>
   </p>
 </form>
