@@ -23,17 +23,26 @@ from config import decrypt_secret
 
 mail = Mail()
 
-
 def _refresh_mail_config():
-    """Copy the current SMTP settings from DB into Flask-Mail's app config."""
+    """Copy the current SMTP settings from DB into Flask-Mail."""
+    port = Setting.get_int("smtp_port", current_app.config.get("MAIL_PORT", 587))
+    use_tls = Setting.get_bool("smtp_use_tls", True)
+    # Automatically use SSL on port 465 unless explicitly configured otherwise
+    use_ssl = Setting.get_bool("smtp_use_ssl", port == 465)
+
     current_app.config.update(
         MAIL_SERVER         = Setting.get("smtp_server", current_app.config.get("MAIL_SERVER")),
-        MAIL_PORT           = Setting.get_int("smtp_port", current_app.config.get("MAIL_PORT", 587)),
-        MAIL_USE_TLS        = Setting.get_bool("smtp_use_tls", True),
+        MAIL_PORT           = port,
+        MAIL_USE_TLS        = False if use_ssl else use_tls,
+        MAIL_USE_SSL        = use_ssl,
         MAIL_USERNAME       = Setting.get("smtp_username", current_app.config.get("MAIL_USERNAME")),
         MAIL_PASSWORD       = decrypt_secret(Setting.get("smtp_password", current_app.config.get("MAIL_PASSWORD"))),
-        MAIL_DEFAULT_SENDER = Setting.get("mail_sender",   current_app.config.get("MAIL_DEFAULT_SENDER")),
+        MAIL_DEFAULT_SENDER = Setting.get("mail_sender", current_app.config.get("MAIL_DEFAULT_SENDER")),
     )
+    # Re-bind Flask-Mail's internal state to pick up the updated config
+    mail.init_app(current_app)
+
+
 
 
 def _all_recipients(vehicle=None):
